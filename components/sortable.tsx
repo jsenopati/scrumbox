@@ -4,6 +4,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -128,14 +129,15 @@ export function SortableGroup({
   onReorderAction: (orderedIds: string[]) => void
   children: ReactNode
 }) {
-  const instanceRef = useRef<symbol | null>(null)
-  if (instanceRef.current === null) instanceRef.current = Symbol("sortable")
-  const instanceId = instanceRef.current
+  const [instanceId] = useState(() => Symbol("sortable"))
 
+  // Keep the latest props available to the long-lived drag monitor.
   const itemsRef = useRef(items)
-  itemsRef.current = items
   const onReorderRef = useRef(onReorderAction)
-  onReorderRef.current = onReorderAction
+  useLayoutEffect(() => {
+    itemsRef.current = items
+    onReorderRef.current = onReorderAction
+  })
 
   useEffect(() => {
     return monitorForElements({
@@ -177,17 +179,17 @@ export function TaskSortableGroup({
   onReorderAction: (steps: string[][]) => void
   children: ReactNode
 }) {
-  const instanceRef = useRef<symbol | null>(null)
-  if (instanceRef.current === null)
-    instanceRef.current = Symbol("task-sortable")
-  const instanceId = instanceRef.current
+  const [instanceId] = useState(() => Symbol("task-sortable"))
 
+  // Keep the latest props available to the long-lived drag monitor.
   const stepsRef = useRef(steps)
-  stepsRef.current = steps
   const onReorderRef = useRef(onReorderAction)
-  onReorderRef.current = onReorderAction
   const axisRef = useRef(concurrentAxis)
-  axisRef.current = concurrentAxis
+  useLayoutEffect(() => {
+    stepsRef.current = steps
+    onReorderRef.current = onReorderAction
+    axisRef.current = concurrentAxis
+  })
 
   useEffect(() => {
     return monitorForElements({
@@ -275,15 +277,15 @@ export function SectionSortableGroup({
   onReorderAction: (arrangement: FlatArrangement[]) => void
   children: ReactNode
 }) {
-  const instanceRef = useRef<symbol | null>(null)
-  if (instanceRef.current === null)
-    instanceRef.current = Symbol("section-sortable")
-  const instanceId = instanceRef.current
+  const [instanceId] = useState(() => Symbol("section-sortable"))
 
+  // Keep the latest props available to the long-lived drag monitor.
   const sectionsRef = useRef(sections)
-  sectionsRef.current = sections
   const onReorderRef = useRef(onReorderAction)
-  onReorderRef.current = onReorderAction
+  useLayoutEffect(() => {
+    sectionsRef.current = sections
+    onReorderRef.current = onReorderAction
+  })
 
   useEffect(() => {
     return monitorForElements({
