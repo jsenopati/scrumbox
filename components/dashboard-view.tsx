@@ -9,12 +9,14 @@ import {
   IoDocumentTextOutline,
 } from "react-icons/io5"
 import { calculateProgress, calculateStoryPoints } from "@/lib/metrics"
+import type { WeekSummary } from "@/lib/metrics"
 import type { ProjectData, TeamMember } from "@/lib/data"
 import type { Role } from "@/lib/session"
 import { reorderTaskListsAction, reorderTasksAction } from "@/lib/actions"
 import { TaskDetailModal } from "./task-detail-modal"
 import { ListAdminControls } from "./list-admin-controls"
 import { DashboardAdminTools } from "./dashboard-admin-tools"
+import { WeekPanel } from "./week-panel"
 import {
   SectionSortableGroup,
   SectionDropZone,
@@ -45,6 +47,7 @@ const priorityLabel: Record<string, string> = {
 
 interface Props {
   data: ProjectData
+  week: WeekSummary
   role: Role
   teamNames: string[]
   teamMembers: TeamMember[]
@@ -59,6 +62,7 @@ interface Props {
 
 export function DashboardView({
   data,
+  week,
   role,
   teamNames,
   teamMembers,
@@ -80,7 +84,7 @@ export function DashboardView({
     null
   let selectedListName = ""
   let selectedListId = ""
-  for (const list of data.taskLists) {
+  for (const list of [...data.taskLists, ...data.archivedTaskLists]) {
     const found = list.tasks.find((t) => t.id === selectedTaskId)
     if (found) {
       selectedTask = found
@@ -134,6 +138,8 @@ export function DashboardView({
           </button>
         </div>
       </div>
+
+      <WeekPanel week={week} onSelectTask={setSelectedTaskId} />
 
       {canEdit && <DashboardAdminTools teamMembers={teamMembers} />}
 

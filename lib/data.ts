@@ -22,6 +22,8 @@ export interface Task {
   sortOrder: number
   createdAt: string
   updatedAt: string
+  startedAt?: string
+  completedAt?: string
 }
 
 export interface TaskList {
@@ -61,6 +63,8 @@ interface TaskRow {
   sort_order: number
   created_at: string
   updated_at: string
+  started_at: string | null
+  completed_at: string | null
 }
 
 interface ChecklistItemRow {
@@ -110,6 +114,8 @@ function mapTaskRow(row: TaskRow, checklist: ChecklistItem[] = []): Task {
     sortOrder: row.sort_order,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    startedAt: row.started_at ?? undefined,
+    completedAt: row.completed_at ?? undefined,
   }
 }
 
@@ -258,10 +264,10 @@ export async function updateTaskList(
   const patch: Record<string, unknown> = {}
   if (updates.name !== undefined) patch.name = updates.name
   if (updates.description !== undefined) patch.description = updates.description
-  if (updates.sprint !== undefined) patch.sprint = updates.sprint ?? null
-  if (updates.startDate !== undefined)
-    patch.start_date = updates.startDate ?? null
-  if (updates.endDate !== undefined) patch.end_date = updates.endDate ?? null
+  // Optional fields: a key present with an undefined value means "clear it".
+  if ("sprint" in updates) patch.sprint = updates.sprint ?? null
+  if ("startDate" in updates) patch.start_date = updates.startDate ?? null
+  if ("endDate" in updates) patch.end_date = updates.endDate ?? null
   if (updates.section !== undefined) patch.section = updates.section
 
   const { error } = await supabase.from("task_lists").update(patch).eq("id", id)
@@ -280,7 +286,14 @@ export async function addTask(
   taskListId: string,
   task: Omit<
     Task,
-    "id" | "sortOrder" | "createdAt" | "updatedAt" | "notes" | "checklist"
+    | "id"
+    | "sortOrder"
+    | "createdAt"
+    | "updatedAt"
+    | "startedAt"
+    | "completedAt"
+    | "notes"
+    | "checklist"
   >,
 ): Promise<Task> {
   // Place new task at the end of this list
@@ -330,7 +343,8 @@ export async function updateTask(
     patch.story_points = updates.storyPoints
   if (updates.status !== undefined) patch.status = updates.status
   if (updates.priority !== undefined) patch.priority = updates.priority
-  if (updates.dueDate !== undefined) patch.due_date = updates.dueDate ?? null
+  // A key present with an undefined value means "clear it".
+  if ("dueDate" in updates) patch.due_date = updates.dueDate ?? null
   if (updates.tags !== undefined) patch.tags = updates.tags
   if (updates.notes !== undefined) patch.notes = updates.notes
   if (updates.sortOrder !== undefined) patch.sort_order = updates.sortOrder

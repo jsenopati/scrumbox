@@ -1,4 +1,5 @@
 import { getProjectData, getTeamMembers, calculateStoryPoints } from "@/lib/data"
+import { summarizeWeek } from "@/lib/metrics"
 import { DashboardHeader } from "@/components/dashboard-header"
 import { DashboardView } from "@/components/dashboard-view"
 import { requireRole } from "@/lib/session"
@@ -46,6 +47,7 @@ export default async function DashboardPage() {
         <DashboardHeader lastUpdated={data.lastUpdated} />
         <DashboardView
           data={data}
+          week={summarizeWeek(data)}
           role={role}
           teamNames={teamNames}
           teamMembers={teamMembers}
