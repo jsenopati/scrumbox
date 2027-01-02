@@ -1,6 +1,6 @@
 # Plan: Present mode for the weekly scrum
 
-Status: **all 12 chunks done.** Decks are set up at `/present/setup`, presented at
+Status: **all 13 chunks done.** Decks are set up at `/present/setup`, presented at
 `/present` and listed at `/present/history`. See "Not yet checked" and "Later
 ideas" for what's left.
 
@@ -139,7 +139,9 @@ Done:
 11. **Showy bits:** check mark and confetti for finished cards, deck themes, four
     animation styles, grouping, reduced motion.
 12. **History:** "Mark as presented" on the setup page locks a deck. Past decks
-    are listed at `/present/history`; viewers only see presented ones.
+    are listed at `/present/history`; viewers only see presented ones (`8413403`).
+13. **Lucky draw:** the last slide is a pixel art deck. Clicking it draws a card,
+    with a quote and tagline for its suit.
 
 ## Key facts / gotchas
 
@@ -164,6 +166,8 @@ Done:
 - **Deck themes and animations** are listed in `lib/decks.ts`, with their names in
   `lib/deck-labels.ts`. A new theme also has to be turned on in
   `app/globals.css`.
+- **Lucky draw:** quotes and taglines are in `lib/playing-cards.ts`. The card art
+  is drawn in code in `lib/card-pixels.ts`. Draws aren't saved.
 - **Themes:** `data-theme` is set on `<html>` from the `theme` cookie. The app
   itself only uses `cupcake` and `dracula`, named in `lib/theme.ts`. A deck's
   theme applies just to the presenter.

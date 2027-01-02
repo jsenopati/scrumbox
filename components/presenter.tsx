@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { Confetti, FinishCheck } from "@/components/finish-effects"
+import { LuckyDraw } from "@/components/lucky-draw"
 import type {
   Deck,
   DeckAnimation,
@@ -94,6 +95,11 @@ function buildSlides(deck: Deck, summary: DeckSummary): Slide[] {
       name: "Up next",
       render: () => <UpNextSlide tasks={summary.upNext} />,
     },
+    {
+      id: "lucky-draw",
+      name: "Lucky draw",
+      render: (active) => <LuckyDraw active={active} />,
+    },
   ]
 }
 
@@ -154,6 +160,11 @@ export function Presenter({
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.ctrlKey || event.metaKey || event.altKey) return
+      // Space and Enter press a focused button instead of changing slides.
+      const onButton =
+        event.target instanceof HTMLButtonElement &&
+        (event.key === " " || event.key === "Enter")
+      if (onButton) return
       if (event.key === "Escape") exit()
       else if (NEXT_KEYS.includes(event.key)) {
         event.preventDefault()
