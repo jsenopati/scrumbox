@@ -7,16 +7,35 @@ import {
   IoRefresh,
 } from "react-icons/io5"
 import { CurrentWeekRedirect } from "@/components/current-week-redirect"
+import { DeckAddCards, type TaskOption } from "@/components/deck-add-cards"
 import { DeckEditor } from "@/components/deck-editor"
 import { LogoutButton } from "@/components/logout-button"
 import { SubmitButton } from "@/components/submit-button"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { prepareDeckAction } from "@/lib/actions"
-import { getDeck } from "@/lib/decks"
+import { getProjectData } from "@/lib/data"
+import { getDeck, type Deck } from "@/lib/decks"
 import { requireRole } from "@/lib/session"
 import { addWeeks, formatWeek, isMonday } from "@/lib/week"
 
 export const metadata: Metadata = { title: "Scrum setup - ScrumBox" }
+
+/** Every task that isn't on a card yet, active lists first. */
+async function getTaskOptions(deck: Deck): Promise<TaskOption[]> {
+  const { taskLists, archivedTaskLists } = await getProjectData()
+  const used = new Set(deck.cards.map((card) => card.taskId))
+  return [...taskLists, ...archivedTaskLists].flatMap((list) =>
+    list.tasks
+      .filter((task) => !used.has(task.id))
+      .map(({ id, title, assignees, status }) => ({
+        id,
+        title,
+        assignees,
+        status,
+        listName: list.name,
+      })),
+  )
+}
 
 export default async function DeckSetupPage({
   searchParams,
@@ -31,6 +50,8 @@ export default async function DeckSetupPage({
   }
 
   const deck = await getDeck(week)
+  const isDraft = deck !== null && !deck.presentedAt
+  const taskOptions = isDraft ? await getTaskOptions(deck) : []
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
@@ -74,14 +95,21 @@ export default async function DeckSetupPage({
       {deck ? (
         <>
           <DeckEditor key={deck.id} deck={deck} />
-          {!deck.presentedAt && (
-            <form action={prepareDeckAction} className="mt-6 text-center">
-              <input type="hidden" name="weekOf" value={week} />
-              <SubmitButton className="btn btn-ghost btn-sm">
-                <IoRefresh />
-                Check for new suggestions
-              </SubmitButton>
-            </form>
+          {isDraft && (
+            <>
+              <DeckAddCards
+                key={`add-${deck.id}`}
+                deckId={deck.id}
+                tasks={taskOptions}
+              />
+              <form action={prepareDeckAction} className="mt-6 text-center">
+                <input type="hidden" name="weekOf" value={week} />
+                <SubmitButton className="btn btn-ghost btn-sm">
+                  <IoRefresh />
+                  Check for new suggestions
+                </SubmitButton>
+              </form>
+            </>
           )}
         </>
       ) : (

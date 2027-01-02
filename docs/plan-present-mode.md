@@ -1,7 +1,7 @@
 # Plan: Present mode for the weekly scrum
 
-Status: chunks 1–8 done. **Next up: chunk 9, setup extras.** Editors can prepare
-a week's deck at `/present/setup`; there's no presenter yet.
+Status: chunks 1–9 done. **Next up: chunk 10, the presenter.** The setup page at
+`/present/setup` is complete apart from deck options (chunk 11).
 
 Work happens on `feat/new-stuff`.
 
@@ -130,12 +130,12 @@ Done:
 7. **Data and actions:** create, load and save decks, plus suggested cards
    (`5d40fef`).
 8. **Setup page:** suggested cards with headlines, comments and labels, and
-   removing cards. Linked from the dashboard for editors.
+   removing cards. Linked from the dashboard for editors (`349fa6a`).
+9. **Setup extras:** search for tasks to add, free-text cards, drag to reorder.
+   Adding a removed task brings its card back with its comment.
 
 To do:
 
-9. **Setup extras:** search for tasks to add, free-text cards, drag to reorder.
-   Adding a removed task should unhide its card, which still has its comment.
 10. **Presenter:** full-screen stack, title and closing cards, keyboard controls.
 11. **Showy bits:** finish effects, themes, animation styles, grouping, reduced
     motion.
@@ -165,9 +165,8 @@ To do:
 - **Themes:** `data-theme` is set on `<html>` from the `theme` cookie. Only
   `cupcake` and `dracula` are enabled in `app/globals.css`; names live in
   `lib/theme.ts`.
-- **Drag and drop:** reuse `components/sortable.tsx`. The
-  `pragmatic-drag-and-drop-auto-scroll` package isn't used yet. Use it on the
-  setup page or remove it.
+- **Drag and drop:** reuse `components/sortable.tsx`. The setup
+  page also scrolls while dragging, with `pragmatic-drag-and-drop-auto-scroll`.
 - **Checks for each chunk:** `npx tsc --noEmit`, `npm run lint`,
   `npm run build`, and load the page in `npm run dev`. A daisyUI CSS error once
   broke dev while the build only warned. Restart the dev server after installs.

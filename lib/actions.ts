@@ -26,8 +26,11 @@ import {
 import {
   CARD_LABELS,
   DECK_GROUPINGS,
+  addNoteCard,
+  addTaskCard,
   prepareDeck,
   removeDeckCard,
+  setDeckCardOrder,
   updateDeck,
   updateDeckCard,
 } from "@/lib/decks"
@@ -397,5 +400,32 @@ export async function removeDeckCardAction(formData: FormData) {
 
   await removeDeckCard(deckId, cardId)
 
+  revalidateDeck()
+}
+
+export async function addTaskCardAction(deckId: string, taskId: string) {
+  await requireRole("editor")
+  if (!deckId || !taskId) throw new Error("Deck id and task id are required")
+  await addTaskCard(deckId, taskId)
+  revalidateDeck()
+}
+
+export async function addNoteCardAction(deckId: string, headline: string) {
+  await requireRole("editor")
+  if (!deckId) throw new Error("Deck id is required")
+  const trimmed = headline.trim()
+  if (!trimmed) throw new Error("Card text is required")
+  await addNoteCard(deckId, trimmed)
+  revalidateDeck()
+}
+
+export async function reorderDeckCardsAction(
+  deckId: string,
+  orderedIds: string[],
+) {
+  await requireRole("editor")
+  if (!deckId) throw new Error("Deck id is required")
+  if (!Array.isArray(orderedIds) || orderedIds.length === 0) return
+  await setDeckCardOrder(deckId, orderedIds)
   revalidateDeck()
 }

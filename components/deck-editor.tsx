@@ -1,21 +1,24 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useEffect, useOptimistic, useState, useTransition } from "react"
 import { unstable_rethrow } from "next/navigation"
+import { autoScrollWindowForElements } from "@atlaskit/pragmatic-drag-and-drop-auto-scroll/element"
 import { IoClose } from "react-icons/io5"
+import { SortableGroup, SortableItem } from "@/components/sortable"
 import {
   removeDeckCardAction,
+  reorderDeckCardsAction,
   updateDeckAction,
   updateDeckCardAction,
 } from "@/lib/actions"
 import type { CardLabel, CardTask, Deck, DeckCard } from "@/lib/decks"
 
-const statusBadge: Record<CardTask["status"], string> = {
+export const statusBadge: Record<CardTask["status"], string> = {
   completed: "badge-success",
   "in-progress": "badge-warning",
   "not-started": "badge-ghost",
 }
-const statusLabel: Record<CardTask["status"], string> = {
+export const statusLabel: Record<CardTask["status"], string> = {
   completed: "Finished",
   "in-progress": "In progress",
   "not-started": "Not started",
@@ -27,6 +30,27 @@ const labelNames: Record<CardLabel, string> = {
 
 export function DeckEditor({ deck }: { deck: Deck }) {
   const locked = deck.presentedAt !== undefined
+  const [cards, setOptimisticCards] = useOptimistic(deck.cards)
+  const [, startReorder] = useTransition()
+  const [reorderFailed, setReorderFailed] = useState(false)
+
+  // Scroll the page when a card is dragged near its top or bottom edge.
+  useEffect(() => autoScrollWindowForElements(), [])
+
+  function reorder(orderedIds: string[]) {
+    setReorderFailed(false)
+    startReorder(async () => {
+      setOptimisticCards(
+        orderedIds.flatMap((id) => cards.find((card) => card.id === id) ?? []),
+      )
+      try {
+        await reorderDeckCardsAction(deck.id, orderedIds)
+      } catch (error) {
+        unstable_rethrow(error)
+        setReorderFailed(true)
+      }
+    })
+  }
 
   return (
     <div className="space-y-4">
@@ -36,20 +60,36 @@ export function DeckEditor({ deck }: { deck: Deck }) {
         </div>
       )}
       <DeckTitle deck={deck} locked={locked} />
-      {deck.cards.length === 0 && (
+      {cards.length === 0 && (
         <div className="card bg-base-100 shadow">
           <p className="card-body text-center text-base-content/60">
             No cards in this deck.
           </p>
         </div>
       )}
-      <ul className="space-y-4">
-        {deck.cards.map((card) => (
-          <li key={card.id}>
-            <CardEditor deckId={deck.id} card={card} locked={locked} />
-          </li>
-        ))}
-      </ul>
+      {reorderFailed && (
+        <div role="alert" className="alert alert-error alert-soft">
+          <span>Couldn’t save the new order. Try again.</span>
+        </div>
+      )}
+      <SortableGroup
+        items={cards.map((card) => card.id)}
+        onReorderAction={reorder}
+      >
+        <ul className="space-y-4">
+          {cards.map((card) => (
+            <li key={card.id}>
+              {locked ? (
+                <CardEditor deckId={deck.id} card={card} locked />
+              ) : (
+                <SortableItem id={card.id}>
+                  <CardEditor deckId={deck.id} card={card} locked={false} />
+                </SortableItem>
+              )}
+            </li>
+          ))}
+        </ul>
+      </SortableGroup>
     </div>
   )
 }
@@ -161,7 +201,7 @@ function CardEditor({
   const [isRemoving, startRemoving] = useTransition()
   const [removeFailed, setRemoveFailed] = useState(false)
   const task = card.task
-  const name = card.headline || task?.title || "card"
+  const name = card.headline || task?.title || "note"
 
   function remove() {
     const formData = new FormData()
@@ -183,35 +223,37 @@ function CardEditor({
       className={`card bg-base-100 shadow ${isRemoving ? "opacity-50" : ""}`}
     >
       <div className="card-body p-4 gap-3">
-        {task && (
-          <div className="flex items-start gap-3">
-            <div className="flex-1 min-w-0">
-              <h3 className="font-semibold">{task.title}</h3>
+        <div className="flex items-start gap-3">
+          <div className="flex-1 min-w-0">
+            <h3 className="font-semibold">{task ? task.title : "Note"}</h3>
+            {task && (
               <p className="text-xs text-base-content/60">
                 {[task.listName, task.assignees.join(", ")]
                   .filter(Boolean)
                   .join(" · ")}
               </p>
-            </div>
+            )}
+          </div>
+          {task && (
             <span
               className={`badge badge-sm whitespace-nowrap ${statusBadge[task.status]}`}
             >
               {statusLabel[task.status]}
             </span>
-            {!locked && (
-              <button
-                type="button"
-                onClick={remove}
-                disabled={isRemoving}
-                className="btn btn-ghost btn-xs btn-circle"
-                aria-label={`Remove ${name}`}
-                title="Remove from deck"
-              >
-                <IoClose className="size-4" />
-              </button>
-            )}
-          </div>
-        )}
+          )}
+          {!locked && (
+            <button
+              type="button"
+              onClick={remove}
+              disabled={isRemoving}
+              className="btn btn-ghost btn-xs btn-circle"
+              aria-label={`Remove ${name}`}
+              title="Remove from deck"
+            >
+              <IoClose className="size-4" />
+            </button>
+          )}
+        </div>
 
         <div className="flex flex-col sm:flex-row gap-3">
           <input
@@ -219,7 +261,9 @@ function CardEditor({
             onChange={(e) => setValues({ ...values, headline: e.target.value })}
             onBlur={() => save()}
             disabled={locked}
-            placeholder="Headline (uses the task title if empty)"
+            placeholder={
+              task ? "Headline (uses the task title if empty)" : "Headline"
+            }
             aria-label={`Headline for ${name}`}
             className="input input-sm w-full sm:flex-1"
           />

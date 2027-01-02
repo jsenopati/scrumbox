@@ -161,6 +161,20 @@ async function requireDraft(deckId: string): Promise<void> {
   }
 }
 
+/** The sort_order of the deck's last card, counting hidden ones. */
+async function getLastOrder(deckId: string): Promise<number> {
+  const { data, error } = await supabase
+    .from("deck_cards")
+    .select("sort_order")
+    .eq("deck_id", deckId)
+    .order("sort_order", { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  if (error) throw new Error(error.message)
+  return (data?.sort_order as number | undefined) ?? 0
+}
+
 /**
  * Creates the week's deck if needed and adds any suggested tasks it doesn't
  * have yet. Safe to repeat: existing cards, including removed ones, are left
@@ -184,23 +198,15 @@ export async function prepareDeck(weekOf: string): Promise<void> {
   const deckId = deck.id as string
   await requireDraft(deckId)
 
-  const [data, since, lastCard] = await Promise.all([
+  const [data, since, lastOrder] = await Promise.all([
     getProjectData(),
     getSuggestionsStart(),
-    supabase
-      .from("deck_cards")
-      .select("sort_order")
-      .eq("deck_id", deckId)
-      .order("sort_order", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
+    getLastOrder(deckId),
   ])
-  if (lastCard.error) throw new Error(lastCard.error.message)
 
   const suggestions = suggestTasks(data, since)
   if (suggestions.length === 0) return
 
-  const lastOrder = (lastCard.data?.sort_order as number | undefined) ?? 0
   const { error } = await supabase.from("deck_cards").upsert(
     suggestions.map(({ task }, index) => ({
       deck_id: deckId,
@@ -255,4 +261,60 @@ export async function removeDeckCard(
     .eq("id", cardId)
     .eq("deck_id", deckId)
   if (error) throw new Error(error.message)
+}
+
+/**
+ * Adds a task to the end of the deck. If its card was removed earlier, this
+ * brings it back with its headline, comment and label.
+ */
+export async function addTaskCard(
+  deckId: string,
+  taskId: string,
+): Promise<void> {
+  await requireDraft(deckId)
+  const { error } = await supabase.from("deck_cards").upsert(
+    {
+      deck_id: deckId,
+      kind: "task",
+      task_id: taskId,
+      hidden: false,
+      sort_order: (await getLastOrder(deckId)) + 10,
+    },
+    { onConflict: "deck_id,task_id" },
+  )
+  if (error) throw new Error(error.message)
+}
+
+export async function addNoteCard(
+  deckId: string,
+  headline: string,
+): Promise<void> {
+  await requireDraft(deckId)
+  const { error } = await supabase.from("deck_cards").insert({
+    deck_id: deckId,
+    kind: "note",
+    headline,
+    sort_order: (await getLastOrder(deckId)) + 10,
+  })
+  if (error) throw new Error(error.message)
+}
+
+/** Rewrites sort_order for a deck's cards from an ordered list of ids. */
+export async function setDeckCardOrder(
+  deckId: string,
+  orderedIds: string[],
+): Promise<void> {
+  await requireDraft(deckId)
+  const results = await Promise.all(
+    orderedIds.map((id, index) =>
+      supabase
+        .from("deck_cards")
+        .update({ sort_order: (index + 1) * 10 })
+        .eq("id", id)
+        .eq("deck_id", deckId),
+    ),
+  )
+  for (const { error } of results) {
+    if (error) throw new Error(error.message)
+  }
 }
