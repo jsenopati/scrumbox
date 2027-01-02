@@ -1,6 +1,6 @@
 # Plan: Present mode for the weekly scrum
 
-Status: **all 13 chunks done.** Decks are set up at `/present/setup`, presented at
+Status: **all 14 chunks done.** Decks are set up at `/present/setup`, presented at
 `/present` and listed at `/present/history`. See "Not yet checked" and "Later
 ideas" for what's left.
 
@@ -79,8 +79,7 @@ None of this comes across with git.
 
 Before scrum, an editor sets up that week's deck: what changed is suggested
 automatically, and they add any other tasks plus comments. Then they present it
-full screen as a stack of animated cards. It should feel showy and be
-configurable.
+as a stack of animated cards. It should feel showy and be configurable.
 
 ### Setup page: `/present/setup`, editors only
 
@@ -92,8 +91,9 @@ configurable.
 - Free-text cards for things that aren't tasks, such as "Out Thursday".
 - Deck options: title, theme, animation style, grouping by person or status.
 
-### Presenter: `/present`, full screen
+### Presenter: `/present`
 
+- Fills the browser window. Press F11 for full screen; it isn't forced.
 - Title card with the week's numbers, then the stack, then an "up next" closer.
 - The top card flies off as the next one rises. Finished cards get some flair,
   such as an animated check or confetti.
@@ -134,14 +134,16 @@ Done:
    removing cards. Linked from the dashboard for editors (`349fa6a`).
 9. **Setup extras:** search for tasks to add, free-text cards, drag to reorder.
    Adding a removed task brings its card back with its comment.
-10. **Presenter:** full-screen stack, title and closing cards, keyboard controls.
+10. **Presenter:** card stack, title and closing cards, keyboard controls.
     Started with the Present button on the setup page (`68a4424`).
 11. **Showy bits:** check mark and confetti for finished cards, deck themes, four
     animation styles, grouping, reduced motion.
 12. **History:** "Mark as presented" on the setup page locks a deck. Past decks
     are listed at `/present/history`; viewers only see presented ones (`8413403`).
 13. **Lucky draw:** the last slide is a pixel art deck. Clicking it draws a card,
-    with a quote and tagline for its suit.
+    with a quote and tagline for its suit (`fa21e84`).
+14. **Rare cards:** seven rarities with their own effects and meanings, plus a
+    joker. Each draw shows its odds; rare cards animate the multiplication.
 
 ## Key facts / gotchas
 
@@ -168,6 +170,9 @@ Done:
   `app/globals.css`.
 - **Lucky draw:** quotes and taglines are in `lib/playing-cards.ts`. The card art
   is drawn in code in `lib/card-pixels.ts`. Draws aren't saved.
+- **Rare cards:** odds and meanings are in `lib/card-rarities.ts`, effects in
+  `components/rare-card.module.css`. To preview one in `npm run dev`, add
+  `&rarity=foil` (or any other rarity) to a `/present` link.
 - **Themes:** `data-theme` is set on `<html>` from the `theme` cookie. The app
   itself only uses `cupcake` and `dracula`, named in `lib/theme.ts`. A deck's
   theme applies just to the presenter.

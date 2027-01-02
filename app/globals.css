@@ -16,6 +16,29 @@
   --animate-sway: sway 3s ease-in-out infinite;
   --animate-pull-card: pull-card 900ms cubic-bezier(0.3, 0.8, 0.3, 1) both;
   --animate-reveal: reveal 400ms ease-out 700ms both;
+  --animate-lights-out: lights-out 600ms ease-out 700ms both;
+
+  --animate-pop: pop 350ms cubic-bezier(0.3, 1.8, 0.5, 1) both;
+  --animate-widen: widen 350ms ease-out both;
+
+  @keyframes pop {
+    from {
+      transform: scale(0.4);
+      opacity: 0;
+    }
+  }
+
+  @keyframes widen {
+    from {
+      grid-template-columns: 0fr;
+    }
+  }
+
+  @keyframes lights-out {
+    from {
+      opacity: 0;
+    }
+  }
 
   @keyframes sway {
     0%,

@@ -17,6 +17,7 @@ import {
   statusBadge,
   statusLabel,
 } from "@/lib/deck-labels"
+import type { Rarity } from "@/lib/card-rarities"
 import { formatWeek } from "@/lib/week"
 
 type Slide = {
@@ -26,6 +27,7 @@ type Slide = {
   render: (active: boolean) => ReactNode
 }
 
+const LUCKY_DRAW = "lucky-draw"
 const NOTES = "Notes"
 const UNASSIGNED = "Unassigned"
 
@@ -60,7 +62,11 @@ function groupCards(
   })
 }
 
-function buildSlides(deck: Deck, summary: DeckSummary): Slide[] {
+function buildSlides(
+  deck: Deck,
+  summary: DeckSummary,
+  onDraw: (rarity?: Rarity) => void,
+): Slide[] {
   const title = deck.title || "Weekly scrum"
   return [
     {
@@ -96,9 +102,9 @@ function buildSlides(deck: Deck, summary: DeckSummary): Slide[] {
       render: () => <UpNextSlide tasks={summary.upNext} />,
     },
     {
-      id: "lucky-draw",
+      id: LUCKY_DRAW,
       name: "Lucky draw",
-      render: (active) => <LuckyDraw active={active} />,
+      render: (active) => <LuckyDraw active={active} onDraw={onDraw} />,
     },
   ]
 }
@@ -139,7 +145,11 @@ export function Presenter({
   const router = useRouter()
   const [index, setIndex] = useState(0)
   const exiting = useRef(false)
-  const slides = buildSlides(deck, summary)
+  // The latest lucky draw. Some rarities affect the whole screen.
+  const [draw, setDraw] = useState<{ id: number; rarity?: Rarity }>({ id: 0 })
+  const slides = buildSlides(deck, summary, (rarity) =>
+    setDraw(({ id }) => ({ id: id + 1, rarity })),
+  )
   const last = slides.length - 1
   // The deck can shrink if it's edited while being presented.
   const current = Math.min(index, last)
@@ -153,7 +163,6 @@ export function Presenter({
   const exit = useCallback(() => {
     if (exiting.current) return
     exiting.current = true
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
     router.push(exitHref)
   }, [router, exitHref])
 
@@ -176,16 +185,8 @@ export function Presenter({
       } else if (event.key === "Home") setIndex(0)
       else if (event.key === "End") setIndex(last)
     }
-    // In full screen the browser handles Esc itself and only reports this.
-    function onFullscreenChange() {
-      if (!document.fullscreenElement) exit()
-    }
     window.addEventListener("keydown", onKeyDown)
-    document.addEventListener("fullscreenchange", onFullscreenChange)
-    return () => {
-      window.removeEventListener("keydown", onKeyDown)
-      document.removeEventListener("fullscreenchange", onFullscreenChange)
-    }
+    return () => window.removeEventListener("keydown", onKeyDown)
   }, [move, exit, last])
 
   return (
@@ -211,7 +212,7 @@ export function Presenter({
             className={`absolute inset-0 flex items-center justify-center p-4 pb-20 sm:p-12 sm:pb-24 pointer-events-none transition duration-500 ease-out motion-reduce:transition-none ${slidePosition(offset, deck.animation)}`}
           >
             <div className="card bg-base-100 shadow-xl w-full max-w-5xl h-full max-h-160 pointer-events-auto">
-              <div className="card-body overflow-y-auto p-6 sm:p-12">
+              <div className="card-body overflow-y-auto p-6 sm:px-12 sm:py-6">
                 <div className="my-auto">{slide.render(offset === 0)}</div>
               </div>
             </div>
@@ -220,6 +221,21 @@ export function Presenter({
       })}
 
       {slides[current].finished && <Confetti key={slides[current].id} />}
+      {slides[current].id === LUCKY_DRAW && (
+        <>
+          {draw.rarity === "polychrome" && (
+            <Confetti key={draw.id} delay={800} />
+          )}
+          {draw.rarity === "negative" && (
+            <div
+              key={draw.id}
+              data-testid="lights-out"
+              className="pointer-events-none absolute inset-0 z-[9998] animate-lights-out motion-reduce:animate-none bg-radial from-transparent from-50% to-black/85 to-85%"
+              aria-hidden
+            />
+          )}
+        </>
+      )}
 
       <progress
         className="progress progress-primary absolute bottom-6 inset-x-0 mx-auto w-40"

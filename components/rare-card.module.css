@@ -1,0 +1,246 @@
+/* Effects for rare cards, layered over the pixel art. The layers blend with the
+   card only, and --tilt-x and --tilt-y (-1 to 1) follow the mouse. */
+
+.tilt {
+  transform-style: preserve-3d;
+  transform: rotateX(calc(var(--tilt-y, 0) * -14deg))
+    rotateY(calc(var(--tilt-x, 0) * 14deg));
+  transition: transform 150ms ease-out;
+}
+
+.face {
+  position: relative;
+  isolation: isolate;
+  backface-visibility: hidden;
+}
+
+.tint,
+.shine {
+  position: absolute;
+  inset: 0;
+  /* The card's nicked corners. */
+  clip-path: polygon(
+    calc(var(--pixel) * 2) 0,
+    calc(100% - var(--pixel) * 2) 0,
+    100% calc(var(--pixel) * 2),
+    100% calc(100% - var(--pixel) * 2),
+    calc(100% - var(--pixel) * 2) 100%,
+    calc(var(--pixel) * 2) 100%,
+    0 calc(100% - var(--pixel) * 2),
+    0 calc(var(--pixel) * 2)
+  );
+}
+
+.sparkle {
+  position: absolute;
+  animation: twinkle 1.8s steps(4) infinite both;
+}
+
+/* A bright band that sweeps across every few seconds. */
+.foil .shine,
+.gold .shine {
+  background: linear-gradient(
+      115deg,
+      transparent 42%,
+      rgb(255 255 255 / 0.55) 42% 45%,
+      rgb(255 255 255 / 0.95) 45% 53%,
+      rgb(255 255 255 / 0.55) 53% 56%,
+      transparent 56%
+    )
+    no-repeat 130% 0 / 300% 100%;
+  animation: sweep 2.8s ease-in-out 900ms infinite;
+}
+
+.foil .tint {
+  background: linear-gradient(
+    115deg,
+    #a9bddb,
+    #eef4ff 22%,
+    #9db2d6 40%,
+    #dfe9fb 58%,
+    #8fa8d0 78%,
+    #e8f0ff
+  );
+  mix-blend-mode: multiply;
+}
+
+.gold .tint {
+  background: linear-gradient(
+    115deg,
+    #f0a91b,
+    #ffe48a 25%,
+    #e59a10 48%,
+    #ffdb6b 70%,
+    #d98c0c
+  );
+  mix-blend-mode: multiply;
+}
+
+/* The color bands are an oversized layer that slides by exactly one repeat. */
+.holographic .tint,
+.polychrome .tint {
+  overflow: hidden;
+  mix-blend-mode: multiply;
+}
+
+.holographic .tint::before,
+.polychrome .tint::before {
+  content: "";
+  position: absolute;
+  inset: -100%;
+}
+
+.holographic .tint::before {
+  --band: calc(var(--pixel) * 4);
+  background: repeating-linear-gradient(
+    115deg,
+    #ffa8dc 0 var(--band),
+    #ffe79a var(--band) calc(var(--band) * 2),
+    #b2f7c0 calc(var(--band) * 2) calc(var(--band) * 3),
+    #9fe8ff calc(var(--band) * 3) calc(var(--band) * 4),
+    #ccb8ff calc(var(--band) * 4) calc(var(--band) * 5)
+  );
+  /* The bands are tilted, so sideways they repeat every 5 / sin(115deg). */
+  --repeat: calc(var(--band) * 5.517);
+  translate: calc(var(--tilt-x, 0) * var(--repeat)) 0;
+  animation: slide-across 5s linear infinite;
+}
+
+.holographic .shine {
+  background: radial-gradient(
+    circle at calc(50% + var(--tilt-x, 0) * 50%)
+      calc(50% + var(--tilt-y, 0) * 50%),
+    rgb(255 255 255 / 0.75),
+    transparent 45%
+  );
+  mix-blend-mode: soft-light;
+}
+
+.polychrome .tint::before {
+  --repeat: calc(var(--pixel) * 61);
+  background: repeating-linear-gradient(
+    180deg,
+    #ff7a9c 0,
+    #ffb765 calc(var(--repeat) / 6),
+    #ffee75 calc(var(--repeat) / 3),
+    #7df0a8 calc(var(--repeat) / 2),
+    #7accff calc(var(--repeat) * 2 / 3),
+    #c39bff calc(var(--repeat) * 5 / 6),
+    #ff7a9c var(--repeat)
+  );
+  animation: slide-up 4s linear infinite;
+}
+
+.polychrome .shine {
+  box-shadow: inset 0 0 calc(var(--pixel) * 6) rgb(255 255 255 / 0.9);
+}
+
+.vintage .art {
+  filter: sepia(0.65) contrast(0.85);
+}
+
+/* Browned with age, darker at the edges. */
+.vintage .tint {
+  background:
+    radial-gradient(
+      ellipse,
+      transparent 45%,
+      rgb(122 78 30 / 0.3) 80%,
+      rgb(84 48 14 / 0.65)
+    ),
+    #f2d9a4;
+  mix-blend-mode: multiply;
+}
+
+.glass .art {
+  opacity: 0.5;
+}
+
+.glass .tint {
+  background: linear-gradient(
+    115deg,
+    rgb(150 215 240 / 0.45),
+    rgb(255 255 255 / 0.15) 50%,
+    rgb(120 190 225 / 0.5)
+  );
+}
+
+.glass .shine {
+  background: linear-gradient(
+    115deg,
+    transparent 18%,
+    rgb(255 255 255 / 0.7) 18% 27%,
+    transparent 27% 31%,
+    rgb(255 255 255 / 0.5) 31% 34%,
+    transparent 34%
+  );
+}
+
+.negative .art {
+  filter: invert(1) drop-shadow(0 0 calc(var(--pixel) * 3) #9a5bff);
+}
+
+.negative .shine {
+  background: linear-gradient(
+      115deg,
+      transparent 44%,
+      rgb(190 120 255 / 0.25) 44% 47%,
+      rgb(190 120 255 / 0.4) 47% 51%,
+      rgb(190 120 255 / 0.25) 51% 54%,
+      transparent 54%
+    )
+    no-repeat 130% 0 / 300% 100%;
+  mix-blend-mode: screen;
+  animation: sweep 4s ease-in-out 900ms infinite;
+}
+
+@keyframes sweep {
+  0% {
+    background-position: 130% 0;
+  }
+  55%,
+  100% {
+    background-position: -30% 0;
+  }
+}
+
+@keyframes slide-across {
+  to {
+    transform: translateX(var(--repeat));
+  }
+}
+
+@keyframes slide-up {
+  to {
+    transform: translateY(calc(var(--repeat) * -1));
+  }
+}
+
+@keyframes twinkle {
+  0%,
+  100% {
+    transform: scale(0);
+  }
+  50% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tilt {
+    transform: none;
+  }
+
+  .tint::before,
+  .shine,
+  .sparkle {
+    animation: none !important;
+  }
+
+  /* Park the band on the card instead of off to the side. */
+  .foil .shine,
+  .gold .shine,
+  .negative .shine {
+    background-position: 50% 0;
+  }
+}

@@ -48,15 +48,16 @@ const PIECES = Array.from({ length: 70 }, (_, i) => {
       "--confetti-x": `${Math.round((a - 0.5) * 110)}vw`,
       "--confetti-y": `${Math.round(-15 - b * 40)}vh`,
       "--confetti-turn": `${Math.round((b - 0.5) * 1800)}deg`,
-      animationDelay: `${350 + Math.round(a * 150)}ms`,
+      animationDelay: `calc(var(--confetti-delay) + ${Math.round(a * 150)}ms)`,
     } as React.CSSProperties,
   }
 })
 
 /** One burst of confetti. Give it a new key to play it again. */
-export function Confetti() {
+export function Confetti({ delay = 350 }: { delay?: number }) {
   return (
     <div
+      style={{ "--confetti-delay": `${delay}ms` } as React.CSSProperties}
       className="pointer-events-none absolute left-1/2 top-1/2 z-[9999] motion-reduce:hidden"
       data-testid="confetti"
       aria-hidden

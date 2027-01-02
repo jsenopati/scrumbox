@@ -20,13 +20,14 @@ const PAPER_SHADE = "#d9cfba"
 const INK = "#33304a"
 
 const suitColors: Record<
-  Suit,
+  PlayingCard["suit"],
   { m: string; d: string; l: string; bg: string }
 > = {
   spades: { m: "#4a4e8f", d: "#2f3163", l: "#8087cf", bg: "#e3e4f5" },
   hearts: { m: "#e8384f", d: "#a81e3c", l: "#ff8a8f", bg: "#fbe0dc" },
   clubs: { m: "#2b7a68", d: "#17504a", l: "#62bd9c", bg: "#dcefe2" },
   diamonds: { m: "#ee7d22", d: "#b04f12", l: "#ffbb66", bg: "#fdebcb" },
+  joker: { m: "#8d47ba", d: "#5b2b82", l: "#d492ee", bg: "#f0e2f8" },
 }
 
 // s/S: skin and its shadow. h/H: hair and its highlight.
@@ -94,7 +95,7 @@ const pipArt: Record<Suit, string[]> = {
 
 // Left halves of the court cards, mirrored around their last column.
 // k: outline, y/Y: gold, w: cloth, r: lips.
-const courtArt: Record<"J" | "Q" | "K", string[]> = {
+const courtArt: Record<"J" | "Q" | "K" | "joker", string[]> = {
   J: [
     "............",
     "......kkkkkk",
@@ -173,7 +174,43 @@ const courtArt: Record<"J" | "Q" | "K", string[]> = {
     "kmmlmmdyyyyy",
     "kmlmmmddmmmm",
   ],
+  joker: [
+    "...........k",
+    "..........ky",
+    "..kk......ky",
+    ".kyyk....kmm",
+    ".kYykkk..kml",
+    "..kkmmmkkmml",
+    "...kmlmmkmmm",
+    "...kmmlmmkmm",
+    "....kmmmmkmm",
+    "....kyyyyyyy",
+    "....kYYYYYYY",
+    "....kwwwwwww",
+    "....kwwkwwww",
+    "....kwkkkwww",
+    "....kwwkwwww",
+    "....kwwmwwrr",
+    "....kwwwwwrr",
+    "....krwwwwww",
+    "....kwrrwwww",
+    ".....kwrrrrr",
+    "......kkwwww",
+    "..kkkkkyykkk",
+    ".kyykmmkyymm",
+    "kmmyymmmyydm",
+  ],
 }
+
+const starArt = [
+  "...y...",
+  "..yyy..",
+  "yyyyyyy",
+  ".yyyyY.",
+  ".yyyYY.",
+  ".yY.YY.",
+  ".Y...Y.",
+]
 
 /** Column (0-2) and top edge of each pip. */
 const pipLayouts: Partial<Record<Rank, [number, number][]>> = (() => {
@@ -293,41 +330,60 @@ function stampLargeSuit(grid: Grid, suit: Suit) {
   }
 }
 
-function drawFace({ suit, rank }: PlayingCard): Grid {
+/** The framed portrait in the top half of a court card or joker. */
+function stampPortrait(
+  grid: Grid,
+  name: keyof typeof courtArt,
+  suit: PlayingCard["suit"],
+) {
   const { m, d, l, bg } = suitColors[suit]
+  for (let y = 5; y <= 30; y++) {
+    for (let x = 10; x <= 34; x++) {
+      grid[y][x] = x === 10 || x === 34 || y === 5 ? m : bg
+    }
+  }
+  const art = courtArt[name].map(
+    (half) => half + [...half.slice(0, -1)].reverse().join(""),
+  )
+  stamp(grid, art, 11, 6, {
+    ...(suit === "joker" ? {} : people[suit]),
+    m,
+    d,
+    l,
+    k: INK,
+    y: "#f6c445",
+    Y: "#c98a1e",
+    w: "#ffffff",
+    r: "#c2404f",
+  })
+  for (let x = 11; x <= 33; x++) grid[30][x] = INK
+}
+
+function drawFace(card: PlayingCard): Grid {
+  const { suit } = card
+  const { m, d, l } = suitColors[suit]
   const grid = newGrid(CARD_HEIGHT)
   fillCard(grid, 0, PAPER, INK)
 
+  if (card.suit === "joker") {
+    stampPortrait(grid, "joker", suit)
+    stamp(grid, starArt, 2, 3, { y: m, Y: d })
+    rotateTopToBottom(grid)
+    return grid
+  }
+
+  const { rank } = card
   if (rank === "J" || rank === "Q" || rank === "K") {
-    for (let y = 5; y <= 30; y++) {
-      for (let x = 10; x <= 34; x++) {
-        grid[y][x] = x === 10 || x === 34 || y === 5 ? m : bg
-      }
-    }
-    const art = courtArt[rank].map(
-      (half) => half + [...half.slice(0, -1)].reverse().join(""),
-    )
-    stamp(grid, art, 11, 6, {
-      ...people[suit],
-      m,
-      d,
-      l,
-      k: INK,
-      y: "#f6c445",
-      Y: "#c98a1e",
-      w: "#ffffff",
-      r: "#c2404f",
-    })
-    for (let x = 11; x <= 33; x++) grid[30][x] = INK
+    stampPortrait(grid, rank, suit)
   }
 
   stamp(grid, rankArt[rank], 3, 3, { "#": m })
-  stamp(grid, pipArt[suit], 2, 11, { m, d, l })
+  stamp(grid, pipArt[card.suit], 2, 11, { m, d, l })
   rotateTopToBottom(grid)
 
-  if (rank === "A") stampLargeSuit(grid, suit)
+  if (rank === "A") stampLargeSuit(grid, card.suit)
   for (const [column, y] of pipLayouts[rank] ?? []) {
-    stamp(grid, pipArt[suit], 11 + column * 8, y, { m, d, l }, y > 27)
+    stamp(grid, pipArt[card.suit], 11 + column * 8, y, { m, d, l }, y > 27)
   }
   return grid
 }
@@ -397,5 +453,51 @@ export const cardDeckArt: PixelArt = (() => {
     fillCard(grid, i, PAPER, i % 2 ? PAPER_SHADE : INK)
   }
   drawBack(grid, 0)
+  return toArt(grid)
+})()
+
+/** Cracks spreading from one point, for glass cards. */
+export const crackArt: PixelArt = (() => {
+  const grid = newGrid(CARD_HEIGHT)
+  const cracks = [
+    [30, 19, 36, 11, 35, 5, 39, 1],
+    [30, 19, 38, 23, 43, 21],
+    [30, 19, 33, 30, 29, 41, 33, 50, 31, 59],
+    [33, 30, 40, 36, 43, 44],
+    [30, 19, 20, 24, 13, 34, 5, 37, 1, 44],
+    [13, 34, 16, 45, 11, 52],
+    [30, 19, 22, 12, 21, 1],
+    [22, 12, 11, 10, 1, 14],
+  ]
+  const plot = (color: string, shift: number) => {
+    for (const points of cracks) {
+      for (let i = 0; i + 3 < points.length; i += 2) {
+        const [x1, y1, x2, y2] = points.slice(i, i + 4)
+        const steps = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1))
+        for (let step = 0; step <= steps; step++) {
+          const x = Math.round(x1 + ((x2 - x1) * step) / steps) + shift
+          const y = Math.round(y1 + ((y2 - y1) * step) / steps)
+          if (x > 0 && x < CARD_WIDTH - 1) grid[y][x] = color
+        }
+      }
+    }
+  }
+  plot("#ffffff", 1)
+  plot("#4d7f99", 0)
+  return toArt(grid)
+})()
+
+export const sparkleArt: PixelArt = (() => {
+  const grid = newGrid(7)
+  const art = [
+    "...o...",
+    "...w...",
+    "..owo..",
+    "owwwwwo",
+    "..owo..",
+    "...w...",
+    "...o...",
+  ]
+  stamp(grid, art, 0, 0, { w: "#ffffff", o: "#ffe9a3" })
   return toArt(grid)
 })()

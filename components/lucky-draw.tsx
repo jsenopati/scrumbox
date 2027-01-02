@@ -1,16 +1,18 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type PointerEvent } from "react"
+import { DrawOdds, drawChance, totalOdds } from "@/components/draw-odds"
+import { PixelSvg } from "@/components/pixel-svg"
+import { CardFace, CardTilt } from "@/components/rare-card"
+import { DECK_HEIGHT, cardBackArt, cardDeckArt } from "@/lib/card-pixels"
 import {
-  CARD_HEIGHT,
-  CARD_WIDTH,
-  DECK_HEIGHT,
-  cardBackArt,
-  cardDeckArt,
-  cardFaceArt,
-  type PixelArt,
-} from "@/lib/card-pixels"
+  RARITIES,
+  rarityInfo,
+  rollRarity,
+  type Rarity,
+} from "@/lib/card-rarities"
 import {
+  SUITS,
   cardName,
   shuffledDeck,
   suitFortunes,
@@ -22,6 +24,7 @@ interface Draw {
   /** Counts up, so each draw replays the animation. */
   id: number
   card: PlayingCard
+  rarity?: Rarity
   quote: Quote
   /** Cards left to draw before the deck is shuffled again. */
   rest: PlayingCard[]
@@ -36,40 +39,41 @@ function nextDraw(previous: Draw | null): Draw {
   return {
     id: (previous?.id ?? 0) + 1,
     card,
+    rarity: pickRarity(),
     quote: quotes[Math.floor(Math.random() * quotes.length)],
     rest,
   }
 }
 
-/** Each pixel of the art is `--pixel` wide, so it always stays crisp. */
-function PixelSvg({
-  art,
-  height = CARD_HEIGHT,
-  className = "",
-}: {
-  art: PixelArt
-  height?: number
-  className?: string
-}) {
-  return (
-    <svg
-      viewBox={`0 0 ${CARD_WIDTH} ${height}`}
-      style={{
-        width: `calc(var(--pixel) * ${CARD_WIDTH})`,
-        height: `calc(var(--pixel) * ${height})`,
-      }}
-      shapeRendering="crispEdges"
-      className={className}
-      aria-hidden
-    >
-      {art.map(({ color, d }) => (
-        <path key={color} fill={color} d={d} />
-      ))}
-    </svg>
-  )
+/** In development, ?rarity=foil on the presenter forces a rarity, or "none". */
+function pickRarity(): Rarity | undefined {
+  if (process.env.NODE_ENV === "development") {
+    const forced = new URLSearchParams(window.location.search).get("rarity")
+    if (forced) return RARITIES.find((rarity) => rarity === forced)
+  }
+  return rollRarity()
 }
 
-export function LuckyDraw({ active }: { active: boolean }) {
+/** Sets how far the mouse is from the middle of the screen, from -1 to 1. */
+function followMouse(event: PointerEvent<HTMLElement>) {
+  const { style } = event.currentTarget
+  const x = (event.clientX / window.innerWidth) * 2 - 1
+  const y = (event.clientY / window.innerHeight) * 2 - 1
+  style.setProperty("--tilt-x", x.toFixed(3))
+  style.setProperty("--tilt-y", y.toFixed(3))
+}
+
+const allTaglines = `This week, ${SUITS.map((suit) =>
+  suitFortunes[suit].tagline.replace("This week, ", "").replace("!", ""),
+).join(", ")}!`
+
+export function LuckyDraw({
+  active,
+  onDraw,
+}: {
+  active: boolean
+  onDraw: (rarity?: Rarity) => void
+}) {
   const [draw, setDraw] = useState<Draw | null>(null)
   const deckRef = useRef<HTMLButtonElement>(null)
 
@@ -79,10 +83,13 @@ export function LuckyDraw({ active }: { active: boolean }) {
     if (active) deckRef.current?.focus({ preventScroll: true })
   }, [active])
 
-  const fortune = draw && suitFortunes[draw.card.suit]
+  const rare = draw?.rarity && rarityInfo[draw.rarity]
 
   return (
-    <div className="flex flex-col items-center gap-6 text-center [--pixel:3px] sm:[--pixel:4px]">
+    <div
+      onPointerMove={followMouse}
+      className="flex flex-col items-center gap-4 text-center [--pixel:3px] sm:[--pixel:4px]"
+    >
       <div className="flex min-h-26 items-end justify-center">
         {draw ? (
           <div
@@ -110,7 +117,9 @@ export function LuckyDraw({ active }: { active: boolean }) {
           onClick={(event) => {
             // A click anywhere else changes slides.
             event.stopPropagation()
-            setDraw(nextDraw)
+            const next = nextDraw(draw)
+            setDraw(next)
+            onDraw(next.rarity)
           }}
           aria-label={draw ? "Draw another card" : "Draw a card"}
           className={`cursor-pointer rounded-field outline-none transition-transform duration-300 motion-reduce:transition-none ${draw ? "-translate-x-[55%]" : ""}`}
@@ -127,33 +136,52 @@ export function LuckyDraw({ active }: { active: boolean }) {
             key={draw.id}
             className="pointer-events-none absolute left-1/2 top-0 perspective-distant"
           >
-            <div className="grid translate-x-[5%] transform-3d animate-pull-card motion-reduce:animate-none">
-              <PixelSvg
-                art={cardFaceArt(draw.card)}
-                className="col-start-1 row-start-1 backface-hidden drop-shadow-lg"
-              />
-              <PixelSvg
-                art={cardBackArt}
-                className="col-start-1 row-start-1 rotate-y-180 backface-hidden"
-              />
-            </div>
+            <CardTilt rarity={draw.rarity}>
+              <div className="grid translate-x-[5%] transform-3d animate-pull-card motion-reduce:animate-none *:col-start-1 *:row-start-1">
+                <CardFace card={draw.card} rarity={draw.rarity} />
+                <PixelSvg
+                  art={cardBackArt}
+                  className="rotate-y-180 backface-hidden"
+                />
+              </div>
+            </CardTilt>
           </div>
         )}
       </div>
 
-      <div className="min-h-16" aria-live="polite">
-        {draw && fortune ? (
+      <div className="min-h-30" aria-live="polite">
+        {draw ? (
           <div
             key={draw.id}
             className="animate-reveal motion-reduce:animate-none"
           >
             <p className="sr-only">
-              {draw.quote.text} {draw.quote.by}.
+              {draw.quote.text} {draw.quote.by}. Odds: 1 in{" "}
+              {totalOdds(draw.rarity).toLocaleString("en-US")}, a{" "}
+              {drawChance(draw.rarity)} chance.
             </p>
-            <p className="text-xl sm:text-3xl font-bold">{fortune.tagline}</p>
+            {draw.rarity === "polychrome" ? (
+              <p className="text-lg sm:text-2xl font-bold text-balance">
+                {allTaglines}
+              </p>
+            ) : (
+              <p className="text-xl sm:text-3xl font-bold">
+                {suitFortunes[draw.card.suit].tagline}
+              </p>
+            )}
             <p className="text-sm sm:text-lg text-base-content/60">
-              {cardName(draw.card)}
+              {rare ? (
+                <>
+                  <strong className="text-base-content">
+                    {rare.name} {cardName(draw.card)}.
+                  </strong>{" "}
+                  {rare.meaning}
+                </>
+              ) : (
+                cardName(draw.card)
+              )}
             </p>
+            <DrawOdds rarity={draw.rarity} />
           </div>
         ) : (
           <p className="text-lg sm:text-2xl text-base-content/60">
