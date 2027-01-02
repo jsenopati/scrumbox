@@ -28,16 +28,19 @@ export interface WeekSummary {
   upNext: WeekItem[]
 }
 
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+export const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
+function toItems(lists: TaskList[]): WeekItem[] {
+  return lists.flatMap((list) =>
+    list.tasks.map((task) => ({ task, listName: list.name })),
+  )
+}
+
+/** `since` is the earliest completion time that counts as finished. */
 export function summarizeWeek(
   data: ProjectData,
-  now: number = Date.now(),
+  since: number = Date.now() - WEEK_MS,
 ): WeekSummary {
-  const toItems = (lists: TaskList[]): WeekItem[] =>
-    lists.flatMap((list) =>
-      list.tasks.map((task) => ({ task, listName: list.name })),
-    )
   const active = toItems(data.taskLists)
   const completedTime = (item: WeekItem) =>
     item.task.completedAt ? Date.parse(item.task.completedAt) : 0
@@ -48,8 +51,7 @@ export function summarizeWeek(
     finished: [...active, ...toItems(data.archivedTaskLists)]
       .filter(
         (item) =>
-          item.task.status === "completed" &&
-          completedTime(item) >= now - WEEK_MS,
+          item.task.status === "completed" && completedTime(item) >= since,
       )
       .sort((a, b) => completedTime(b) - completedTime(a)),
     inProgress: active.filter((item) => item.task.status === "in-progress"),
@@ -59,4 +61,17 @@ export function summarizeWeek(
       ),
     ),
   }
+}
+
+/** Tasks worth a card: finished, then started, then newly added. */
+export function suggestTasks(data: ProjectData, since: number): WeekItem[] {
+  const { finished, inProgress } = summarizeWeek(data, since)
+  const started = inProgress.filter(
+    ({ task }) => task.startedAt && Date.parse(task.startedAt) >= since,
+  )
+  const added = toItems(data.taskLists).filter(
+    ({ task }) =>
+      task.status === "not-started" && Date.parse(task.createdAt) >= since,
+  )
+  return [...finished, ...started, ...added]
 }

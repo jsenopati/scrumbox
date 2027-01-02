@@ -1,8 +1,7 @@
 # Plan: Present mode for the weekly scrum
 
-Status: prep (chunks 1–5) done. Chunk 6, the database migration, is written but
-**not applied to the live database yet. Ask before applying it, then start
-chunk 7.** No present mode code exists yet.
+Status: chunks 1–7 done. **Next up: chunk 8, the setup page.** Decks can be
+created, loaded and saved, but nothing in the app uses them yet.
 
 Work happens on `feat/new-stuff`.
 
@@ -126,12 +125,12 @@ Done:
    (`5dd3465`)
 4. Theme applied to the whole page, `cupcake` as the default (`ccbf0ba`)
 5. daisyUI and Supabase skills (`88a70df`)
+6. **Database:** migration `0010` with tables for decks and cards (`4e04cea`).
+   Applied to the live database.
+7. **Data and actions:** create, load and save decks, plus suggested cards.
 
 To do:
 
-6. **Database:** migration `0010` with tables for decks and cards. File written;
-   still to be applied.
-7. **Data and actions:** create, load and save decks, plus suggested cards.
 8. **Setup page:** suggested cards with headlines, comments and labels, and
    removing cards.
 9. **Setup extras:** search for tasks to add, free-text cards, drag to reorder.
@@ -154,9 +153,12 @@ To do:
 - **Migration `0009` is already applied** to the live database. A trigger keeps
   `started_at` and `completed_at` correct. For tasks that existed before it,
   those dates are estimates taken from `updated_at`.
-- **`summarizeWeek` in `lib/metrics.ts`** already works out finished, in
-  progress and up next, and includes archived lists for finished work. Build the
-  suggested cards on it; it doesn't cover newly added tasks yet.
+- **Decks** live in `lib/decks.ts`. `prepareDeck` creates a week's deck and adds
+  suggestions from `suggestTasks` in `lib/metrics.ts`; running it again only adds
+  what's new. Presented decks reject edits. `week_of` must be a Monday, and the
+  setup page has to pick it in the user's time zone, not the server's.
+- **Theme and animation** have columns on `decks`, but the code doesn't read or
+  save them yet. Add that in chunk 11, along with the allowed names.
 - **Themes:** `data-theme` is set on `<html>` from the `theme` cookie. Only
   `cupcake` and `dracula` are enabled in `app/globals.css`; names live in
   `lib/theme.ts`.

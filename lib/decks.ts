@@ -1,0 +1,258 @@
+import { getProjectData, type Task } from "./data"
+import { suggestTasks, WEEK_MS } from "./metrics"
+import { supabase } from "./supabase"
+
+export const DECK_GROUPINGS = ["none", "person", "status"] as const
+export type DeckGrouping = (typeof DECK_GROUPINGS)[number]
+
+export const CARD_LABELS = ["blocked", "shout-out"] as const
+export type CardLabel = (typeof CARD_LABELS)[number]
+
+/** The parts of a task a card shows. Also the shape of a card's snapshot. */
+export interface CardTask {
+  title: string
+  description: string
+  assignees: string[]
+  status: Task["status"]
+  storyPoints: number | null
+  listName: string
+}
+
+export interface DeckCard {
+  id: string
+  kind: "task" | "note"
+  taskId?: string
+  /** Undefined for notes. */
+  task?: CardTask
+  /** Empty means use the task's title. */
+  headline: string
+  comment: string
+  label?: CardLabel
+  sortOrder: number
+}
+
+export interface Deck {
+  id: string
+  /** Monday of the deck's week, as YYYY-MM-DD. */
+  weekOf: string
+  title: string
+  groupBy: DeckGrouping
+  presentedAt?: string
+  cards: DeckCard[]
+}
+
+interface CardRow {
+  id: string
+  kind: DeckCard["kind"]
+  task_id: string | null
+  headline: string
+  comment: string
+  label: CardLabel | null
+  sort_order: number
+  snapshot: CardTask | null
+  tasks: {
+    title: string
+    description: string
+    assignees: string[] | null
+    status: Task["status"]
+    story_points: number | null
+    task_lists: { name: string }
+  } | null
+}
+
+interface DeckRow {
+  id: string
+  week_of: string
+  title: string
+  group_by: DeckGrouping
+  presented_at: string | null
+  deck_cards: CardRow[]
+}
+
+function mapCardRow(row: CardRow): DeckCard {
+  const live = row.tasks
+  return {
+    id: row.id,
+    kind: row.kind,
+    taskId: row.task_id ?? undefined,
+    task:
+      row.snapshot ??
+      (live
+        ? {
+            title: live.title,
+            description: live.description,
+            assignees: live.assignees ?? [],
+            status: live.status,
+            storyPoints: live.story_points,
+            listName: live.task_lists.name,
+          }
+        : undefined),
+    headline: row.headline,
+    comment: row.comment,
+    label: row.label ?? undefined,
+    sortOrder: row.sort_order,
+  }
+}
+
+// --- reads ------------------------------------------------------------------
+
+/** Loads a week's deck with its visible cards, or null if there isn't one. */
+export async function getDeck(weekOf: string): Promise<Deck | null> {
+  const { data, error } = await supabase
+    .from("decks")
+    .select(
+      `id, week_of, title, group_by, presented_at,
+      deck_cards (
+        id, kind, task_id, headline, comment, label, sort_order, snapshot,
+        tasks ( title, description, assignees, status, story_points,
+          task_lists ( name ) )
+      )`,
+    )
+    .eq("week_of", weekOf)
+    .eq("deck_cards.hidden", false)
+    .order("sort_order", { referencedTable: "deck_cards" })
+    .order("created_at", { referencedTable: "deck_cards" })
+    .maybeSingle()
+
+  if (error) throw new Error(error.message)
+  if (!data) return null
+
+  const row = data as unknown as DeckRow
+  return {
+    id: row.id,
+    weekOf: row.week_of,
+    title: row.title,
+    groupBy: row.group_by,
+    presentedAt: row.presented_at ?? undefined,
+    cards: row.deck_cards
+      .map(mapCardRow)
+      // The task was deleted before the deck was presented.
+      .filter((card) => card.kind === "note" || card.task),
+  }
+}
+
+/** When the last deck was presented, or a week ago if none has been. */
+async function getSuggestionsStart(): Promise<number> {
+  const { data, error } = await supabase
+    .from("decks")
+    .select("presented_at")
+    .not("presented_at", "is", null)
+    .order("presented_at", { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  if (error) throw new Error(error.message)
+  return data ? Date.parse(data.presented_at as string) : Date.now() - WEEK_MS
+}
+
+// --- writes -----------------------------------------------------------------
+
+async function requireDraft(deckId: string): Promise<void> {
+  const { data, error } = await supabase
+    .from("decks")
+    .select("presented_at")
+    .eq("id", deckId)
+    .maybeSingle()
+
+  if (error) throw new Error(error.message)
+  if (!data) throw new Error("Deck not found")
+  if (data.presented_at) {
+    throw new Error("This deck has been presented and can't be changed")
+  }
+}
+
+/**
+ * Creates the week's deck if needed and adds any suggested tasks it doesn't
+ * have yet. Safe to repeat: existing cards, including removed ones, are left
+ * as they are.
+ */
+export async function prepareDeck(weekOf: string): Promise<void> {
+  const created = await supabase
+    .from("decks")
+    .upsert(
+      { week_of: weekOf },
+      { onConflict: "week_of", ignoreDuplicates: true },
+    )
+  if (created.error) throw new Error(created.error.message)
+
+  const { data: deck, error: deckError } = await supabase
+    .from("decks")
+    .select("id")
+    .eq("week_of", weekOf)
+    .single()
+  if (deckError) throw new Error(deckError.message)
+  const deckId = deck.id as string
+  await requireDraft(deckId)
+
+  const [data, since, lastCard] = await Promise.all([
+    getProjectData(),
+    getSuggestionsStart(),
+    supabase
+      .from("deck_cards")
+      .select("sort_order")
+      .eq("deck_id", deckId)
+      .order("sort_order", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ])
+  if (lastCard.error) throw new Error(lastCard.error.message)
+
+  const suggestions = suggestTasks(data, since)
+  if (suggestions.length === 0) return
+
+  const lastOrder = (lastCard.data?.sort_order as number | undefined) ?? 0
+  const { error } = await supabase.from("deck_cards").upsert(
+    suggestions.map(({ task }, index) => ({
+      deck_id: deckId,
+      kind: "task",
+      task_id: task.id,
+      sort_order: lastOrder + (index + 1) * 10,
+    })),
+    { onConflict: "deck_id,task_id", ignoreDuplicates: true },
+  )
+  if (error) throw new Error(error.message)
+}
+
+export async function updateDeck(
+  deckId: string,
+  updates: { title: string; groupBy: DeckGrouping },
+): Promise<void> {
+  await requireDraft(deckId)
+  const { error } = await supabase
+    .from("decks")
+    .update({ title: updates.title, group_by: updates.groupBy })
+    .eq("id", deckId)
+  if (error) throw new Error(error.message)
+}
+
+export async function updateDeckCard(
+  deckId: string,
+  cardId: string,
+  updates: { headline: string; comment: string; label?: CardLabel },
+): Promise<void> {
+  await requireDraft(deckId)
+  const { error } = await supabase
+    .from("deck_cards")
+    .update({
+      headline: updates.headline,
+      comment: updates.comment,
+      label: updates.label ?? null,
+    })
+    .eq("id", cardId)
+    .eq("deck_id", deckId)
+  if (error) throw new Error(error.message)
+}
+
+/** Hides the card rather than deleting it, so it isn't suggested again. */
+export async function removeDeckCard(
+  deckId: string,
+  cardId: string,
+): Promise<void> {
+  await requireDraft(deckId)
+  const { error } = await supabase
+    .from("deck_cards")
+    .update({ hidden: true })
+    .eq("id", cardId)
+    .eq("deck_id", deckId)
+  if (error) throw new Error(error.message)
+}
