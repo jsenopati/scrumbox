@@ -94,7 +94,8 @@ as a stack of animated cards. It should feel showy and be configurable.
 ### Presenter: `/present`
 
 - Fills the browser window. Press F11 for full screen; it isn't forced.
-- Title card with the week's numbers, then the stack, then an "up next" closer.
+- Title card with the week's numbers, then the stack, then "up next" and a
+  lucky card draw.
 - The top card flies off as the next one rises. Finished cards get some flair,
   such as an animated check or confetti.
 - Arrow keys, space or click to move, Esc to exit.
@@ -143,7 +144,8 @@ Done:
 13. **Lucky draw:** the last slide is a pixel art deck. Clicking it draws a card,
     with a quote and tagline for its suit (`fa21e84`).
 14. **Rare cards:** seven rarities with their own effects and meanings, plus a
-    joker. Each draw shows its odds; rare cards animate the multiplication.
+    joker. Each draw shows its odds and percentage; rare cards animate the
+    multiplication. Presenting no longer forces full screen (`1352916`).
 
 ## Key facts / gotchas
 
@@ -173,6 +175,8 @@ Done:
 - **Rare cards:** odds and meanings are in `lib/card-rarities.ts`, effects in
   `components/rare-card.module.css`. To preview one in `npm run dev`, add
   `&rarity=foil` (or any other rarity) to a `/present` link.
+- **Draw odds:** `components/draw-odds.tsx`, with the animation timings at the
+  top. An ordinary card is 1 in 53, not 52, because the joker is in the deck.
 - **Themes:** `data-theme` is set on `<html>` from the `theme` cookie. The app
   itself only uses `cupcake` and `dracula`, named in `lib/theme.ts`. A deck's
   theme applies just to the presenter.
