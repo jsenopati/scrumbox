@@ -12,7 +12,14 @@ import {
   updateDeckCardAction,
 } from "@/lib/actions"
 import type { Deck, DeckCard } from "@/lib/decks"
-import { labelNames, statusBadge, statusLabel } from "@/lib/deck-labels"
+import {
+  animationNames,
+  groupingNames,
+  labelNames,
+  statusBadge,
+  statusLabel,
+  themeNames,
+} from "@/lib/deck-labels"
 
 export function DeckEditor({ deck }: { deck: Deck }) {
   const locked = deck.presentedAt !== undefined
@@ -45,7 +52,7 @@ export function DeckEditor({ deck }: { deck: Deck }) {
           <span>This deck has been presented, so it can’t be changed.</span>
         </div>
       )}
-      <DeckTitle deck={deck} locked={locked} />
+      <DeckOptions deck={deck} locked={locked} />
       {cards.length === 0 && (
         <div className="card bg-base-100 shadow">
           <p className="card-body text-center text-base-content/60">
@@ -139,24 +146,61 @@ function SaveStatus({
   )
 }
 
-function DeckTitle({ deck, locked }: { deck: Deck; locked: boolean }) {
+function DeckOptions({ deck, locked }: { deck: Deck; locked: boolean }) {
   const { values, setValues, save, status, isPending } = useAutosave(
-    { title: deck.title },
+    {
+      title: deck.title,
+      theme: deck.theme ?? "",
+      animation: deck.animation as string,
+      groupBy: deck.groupBy as string,
+    },
     updateDeckAction,
-    { deckId: deck.id, groupBy: deck.groupBy },
+    { deckId: deck.id },
   )
 
+  const selects = [
+    {
+      key: "theme",
+      label: "Theme",
+      options: { "": "Same as app", ...themeNames },
+    },
+    { key: "animation", label: "Animation", options: animationNames },
+    { key: "groupBy", label: "Grouping", options: groupingNames },
+  ] as const
+
   return (
-    <div>
+    <div className="space-y-3">
       <input
         value={values.title}
-        onChange={(e) => setValues({ title: e.target.value })}
+        onChange={(e) => setValues({ ...values, title: e.target.value })}
         onBlur={() => save()}
         disabled={locked}
         placeholder="Weekly scrum"
         aria-label="Deck title"
         className="input input-lg w-full font-bold"
       />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {selects.map(({ key, label, options }) => (
+          <label key={key} className="select select-sm w-full">
+            <span className="label">{label}</span>
+            <select
+              value={values[key]}
+              onChange={(e) => {
+                const next = { ...values, [key]: e.target.value }
+                setValues(next)
+                save(next)
+              }}
+              disabled={locked}
+            >
+              {Object.entries(options).map(([value, text]) => (
+                <option key={value} value={value}>
+                  {text}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+      </div>
       <SaveStatus
         status={status}
         isPending={isPending}

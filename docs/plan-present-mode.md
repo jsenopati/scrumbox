@@ -1,7 +1,7 @@
 # Plan: Present mode for the weekly scrum
 
-Status: chunks 1–10 done. **Next up: chunk 11, the showy bits.** A deck can be
-set up at `/present/setup` and presented at `/present`.
+Status: chunks 1–11 done. **Next up: chunk 12, history.** A deck can be set up at
+`/present/setup` and presented at `/present`.
 
 Work happens on `feat/new-stuff`.
 
@@ -134,12 +134,12 @@ Done:
 9. **Setup extras:** search for tasks to add, free-text cards, drag to reorder.
    Adding a removed task brings its card back with its comment.
 10. **Presenter:** full-screen stack, title and closing cards, keyboard controls.
-    Started with the Present button on the setup page.
+    Started with the Present button on the setup page (`68a4424`).
+11. **Showy bits:** check mark and confetti for finished cards, deck themes, four
+    animation styles, grouping, reduced motion.
 
 To do:
 
-11. **Showy bits:** finish effects, themes, animation styles, grouping, reduced
-    motion.
 12. **History:** lock presented decks and browse past ones. Nothing sets
     `presented_at` yet. Save `getDeckSummary` to the deck's `snapshot` when it's
     presented, and use that instead of live numbers afterwards.
@@ -163,11 +163,12 @@ To do:
   what's new. Presented decks reject edits. `week_of` must be a Monday. The
   browser picks the current week (`lib/week.ts`), since the server's date can
   differ.
-- **Theme and animation** have columns on `decks`, but the code doesn't read or
-  save them yet. Add that in chunk 11, along with the allowed names.
-- **Themes:** `data-theme` is set on `<html>` from the `theme` cookie. Only
-  `cupcake` and `dracula` are enabled in `app/globals.css`; names live in
-  `lib/theme.ts`.
+- **Deck themes and animations** are listed in `lib/decks.ts`, with their names in
+  `lib/deck-labels.ts`. A new theme also has to be turned on in
+  `app/globals.css`.
+- **Themes:** `data-theme` is set on `<html>` from the `theme` cookie. The app
+  itself only uses `cupcake` and `dracula`, named in `lib/theme.ts`. A deck's
+  theme applies just to the presenter.
 - **Drag and drop:** reuse `components/sortable.tsx`. The setup
   page also scrolls while dragging, with `pragmatic-drag-and-drop-auto-scroll`.
 - **Checks for each chunk:** `npx tsc --noEmit`, `npm run lint`,

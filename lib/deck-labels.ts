@@ -1,6 +1,35 @@
-import type { CardLabel, CardTask } from "./decks"
+import type {
+  CardLabel,
+  CardTask,
+  DeckAnimation,
+  DeckGrouping,
+  DeckTheme,
+} from "./decks"
 
-// How statuses and labels look on deck cards. Safe to import in the browser.
+// How deck options, statuses and labels are shown. Safe to import in the
+// browser.
+
+export const themeNames: Record<DeckTheme, string> = {
+  cupcake: "Cupcake",
+  dracula: "Dracula",
+  synthwave: "Synthwave",
+  retro: "Retro",
+  cyberpunk: "Cyberpunk",
+  sunset: "Sunset",
+}
+
+export const animationNames: Record<DeckAnimation, string> = {
+  fly: "Fly off",
+  lift: "Lift away",
+  turn: "Page turn",
+  zoom: "Zoom through",
+}
+
+export const groupingNames: Record<DeckGrouping, string> = {
+  none: "No grouping",
+  person: "By person",
+  status: "By status",
+}
 
 export const statusBadge: Record<CardTask["status"], string> = {
   completed: "badge-success",

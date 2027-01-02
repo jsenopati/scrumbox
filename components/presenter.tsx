@@ -2,7 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
-import type { Deck, DeckCard, DeckSummary } from "@/lib/decks"
+import { Confetti, FinishCheck } from "@/components/finish-effects"
+import type {
+  Deck,
+  DeckAnimation,
+  DeckCard,
+  DeckGrouping,
+  DeckSummary,
+} from "@/lib/decks"
 import {
   labelBadge,
   labelNames,
@@ -11,7 +18,46 @@ import {
 } from "@/lib/deck-labels"
 import { formatWeek } from "@/lib/week"
 
-type Slide = { id: string; name: string; content: ReactNode }
+type Slide = {
+  id: string
+  name: string
+  finished?: boolean
+  render: (active: boolean) => ReactNode
+}
+
+const NOTES = "Notes"
+const UNASSIGNED = "Unassigned"
+
+function groupName(card: DeckCard, groupBy: DeckGrouping): string {
+  if (!card.task) return NOTES
+  if (groupBy === "status") return statusLabel[card.task.status]
+  return card.task.assignees[0] ?? UNASSIGNED
+}
+
+/**
+ * Splits cards into named groups, keeping the deck's order within each one.
+ * People come in the order they first appear. A shared task goes to its first
+ * assignee.
+ */
+function groupCards(
+  cards: DeckCard[],
+  groupBy: DeckGrouping,
+): { name?: string; cards: DeckCard[] }[] {
+  if (groupBy === "none") return [{ cards }]
+  const groups = Map.groupBy(cards, (card) => groupName(card, groupBy))
+  const names = [...groups.keys()]
+  const first = groupBy === "status" ? Object.values(statusLabel) : []
+  const last = [UNASSIGNED, NOTES]
+  const order = [
+    ...first,
+    ...names.filter((name) => !first.includes(name) && !last.includes(name)),
+    ...last,
+  ]
+  return order.flatMap((name) => {
+    const cards = groups.get(name)
+    return cards ? [{ name, cards }] : []
+  })
+}
 
 function buildSlides(deck: Deck, summary: DeckSummary): Slide[] {
   const title = deck.title || "Weekly scrum"
@@ -19,22 +65,34 @@ function buildSlides(deck: Deck, summary: DeckSummary): Slide[] {
     {
       id: "title",
       name: title,
-      content: (
+      render: () => (
         <TitleSlide title={title} weekOf={deck.weekOf} summary={summary} />
       ),
     },
-    ...deck.cards
+    ...groupCards(
       // A note with its text cleared has nothing to show.
-      .filter((card) => card.task || card.headline || card.comment)
-      .map((card) => ({
+      deck.cards.filter((card) => card.task || card.headline || card.comment),
+      deck.groupBy,
+    ).flatMap((group) =>
+      group.cards.map((card, i) => ({
         id: card.id,
         name: card.headline || card.task?.title || "Note",
-        content: <CardSlide card={card} />,
+        finished: card.task?.status === "completed",
+        render: (active: boolean) => (
+          <CardSlide
+            card={card}
+            active={active}
+            group={
+              group.name && `${group.name} · ${i + 1} of ${group.cards.length}`
+            }
+          />
+        ),
       })),
+    ),
     {
       id: "up-next",
       name: "Up next",
-      content: <UpNextSlide tasks={summary.upNext} />,
+      render: () => <UpNextSlide tasks={summary.upNext} />,
     },
   ]
 }
@@ -45,9 +103,18 @@ const BACK_KEYS = ["ArrowLeft", "ArrowUp", "PageUp", "Backspace"]
 /** How many cards show behind the current one. */
 const STACK_DEPTH = 2
 
+/** Where a card goes once it's been shown. */
+const exitPosition: Record<DeckAnimation, string> = {
+  fly: "-translate-x-[110vw] -rotate-12",
+  lift: "-translate-y-[110vh] rotate-6",
+  // Swings open on its left edge, like the page of a book.
+  turn: "backface-hidden [transform:perspective(2400px)_translateX(-50%)_rotateY(-120deg)_translateX(50%)]",
+  zoom: "scale-200 opacity-0",
+}
+
 /** Where a slide sits, given how far it is from the current one. */
-function slidePosition(offset: number): string {
-  if (offset < 0) return "-translate-x-[110vw] -rotate-12"
+function slidePosition(offset: number, animation: DeckAnimation): string {
+  if (offset < 0) return exitPosition[animation]
   if (offset === 0) return ""
   if (offset === 1) return "translate-y-6 scale-95"
   if (offset === STACK_DEPTH) return "translate-y-12 scale-90"
@@ -112,7 +179,8 @@ export function Presenter({
 
   return (
     <main
-      className="fixed inset-0 z-50 overflow-hidden bg-base-200 select-none"
+      data-theme={deck.theme}
+      className="fixed inset-0 z-50 overflow-hidden bg-base-200 text-base-content select-none"
       // The left third goes back, so touch screens can too.
       onClick={(event) => move(event.clientX < window.innerWidth / 3 ? -1 : 1)}
     >
@@ -129,16 +197,18 @@ export function Presenter({
             key={slide.id}
             inert={offset !== 0}
             style={{ zIndex: slides.length - i }}
-            className={`absolute inset-0 flex items-center justify-center p-4 pb-20 sm:p-12 sm:pb-24 pointer-events-none transition duration-500 ease-out motion-reduce:transition-none ${slidePosition(offset)}`}
+            className={`absolute inset-0 flex items-center justify-center p-4 pb-20 sm:p-12 sm:pb-24 pointer-events-none transition duration-500 ease-out motion-reduce:transition-none ${slidePosition(offset, deck.animation)}`}
           >
             <div className="card bg-base-100 shadow-xl w-full max-w-5xl h-full max-h-160 pointer-events-auto">
               <div className="card-body overflow-y-auto p-6 sm:p-12">
-                <div className="my-auto">{slide.content}</div>
+                <div className="my-auto">{slide.render(offset === 0)}</div>
               </div>
             </div>
           </section>
         )
       })}
+
+      {slides[current].finished && <Confetti key={slides[current].id} />}
 
       <progress
         className="progress progress-primary absolute bottom-6 inset-x-0 mx-auto w-40"
@@ -186,11 +256,23 @@ function TitleSlide({
   )
 }
 
-function CardSlide({ card }: { card: DeckCard }) {
+function CardSlide({
+  card,
+  active,
+  group,
+}: {
+  card: DeckCard
+  active: boolean
+  group?: string
+}) {
   const { task, label } = card
   const headline = card.headline || task?.title
   return (
     <div className="space-y-6 sm:space-y-8">
+      {group && (
+        <p className="text-lg sm:text-2xl text-base-content/60">{group}</p>
+      )}
+      {task?.status === "completed" && <FinishCheck active={active} />}
       {(task || label) && (
         <div className="flex flex-wrap gap-3">
           {task && (

@@ -5,6 +5,20 @@ import { supabase } from "./supabase"
 export const DECK_GROUPINGS = ["none", "person", "status"] as const
 export type DeckGrouping = (typeof DECK_GROUPINGS)[number]
 
+/** Each of these also has to be turned on in app/globals.css. */
+export const DECK_THEMES = [
+  "cupcake",
+  "dracula",
+  "synthwave",
+  "retro",
+  "cyberpunk",
+  "sunset",
+] as const
+export type DeckTheme = (typeof DECK_THEMES)[number]
+
+export const DECK_ANIMATIONS = ["fly", "lift", "turn", "zoom"] as const
+export type DeckAnimation = (typeof DECK_ANIMATIONS)[number]
+
 export const CARD_LABELS = ["blocked", "shout-out"] as const
 export type CardLabel = (typeof CARD_LABELS)[number]
 
@@ -37,6 +51,9 @@ export interface Deck {
   weekOf: string
   title: string
   groupBy: DeckGrouping
+  /** Undefined means whichever theme the viewer uses in the app. */
+  theme?: DeckTheme
+  animation: DeckAnimation
   presentedAt?: string
   cards: DeckCard[]
 }
@@ -72,6 +89,8 @@ interface DeckRow {
   week_of: string
   title: string
   group_by: DeckGrouping
+  theme: string | null
+  animation: string | null
   presented_at: string | null
   deck_cards: CardRow[]
 }
@@ -108,7 +127,7 @@ export async function getDeck(weekOf: string): Promise<Deck | null> {
   const { data, error } = await supabase
     .from("decks")
     .select(
-      `id, week_of, title, group_by, presented_at,
+      `id, week_of, title, group_by, theme, animation, presented_at,
       deck_cards (
         id, kind, task_id, headline, comment, label, sort_order, snapshot,
         tasks ( title, description, assignees, status, story_points,
@@ -130,6 +149,8 @@ export async function getDeck(weekOf: string): Promise<Deck | null> {
     weekOf: row.week_of,
     title: row.title,
     groupBy: row.group_by,
+    theme: DECK_THEMES.find((t) => t === row.theme),
+    animation: DECK_ANIMATIONS.find((a) => a === row.animation) ?? "fly",
     presentedAt: row.presented_at ?? undefined,
     cards: row.deck_cards
       .map(mapCardRow)
@@ -245,12 +266,22 @@ export async function prepareDeck(weekOf: string): Promise<void> {
 
 export async function updateDeck(
   deckId: string,
-  updates: { title: string; groupBy: DeckGrouping },
+  updates: {
+    title: string
+    groupBy: DeckGrouping
+    theme?: DeckTheme
+    animation: DeckAnimation
+  },
 ): Promise<void> {
   await requireDraft(deckId)
   const { error } = await supabase
     .from("decks")
-    .update({ title: updates.title, group_by: updates.groupBy })
+    .update({
+      title: updates.title,
+      group_by: updates.groupBy,
+      theme: updates.theme ?? null,
+      animation: updates.animation,
+    })
     .eq("id", deckId)
   if (error) throw new Error(error.message)
 }

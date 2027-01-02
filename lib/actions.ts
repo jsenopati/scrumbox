@@ -25,7 +25,9 @@ import {
 } from "@/lib/data"
 import {
   CARD_LABELS,
+  DECK_ANIMATIONS,
   DECK_GROUPINGS,
+  DECK_THEMES,
   addNoteCard,
   addTaskCard,
   prepareDeck,
@@ -366,9 +368,13 @@ export async function updateDeckAction(formData: FormData) {
   if (!deckId) throw new Error("Deck id is required")
 
   const groupBy = str(formData, "groupBy")
+  const theme = str(formData, "theme")
+  const animation = str(formData, "animation")
   await updateDeck(deckId, {
     title: str(formData, "title"),
     groupBy: DECK_GROUPINGS.find((g) => g === groupBy) ?? "none",
+    theme: DECK_THEMES.find((t) => t === theme),
+    animation: DECK_ANIMATIONS.find((a) => a === animation) ?? "fly",
   })
 
   revalidateDeck()
