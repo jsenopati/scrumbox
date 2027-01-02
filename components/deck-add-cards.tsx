@@ -3,9 +3,9 @@
 import { useState, useTransition } from "react"
 import { unstable_rethrow } from "next/navigation"
 import { IoAdd, IoSearch } from "react-icons/io5"
-import { statusBadge, statusLabel } from "@/components/deck-editor"
 import { addNoteCardAction, addTaskCardAction } from "@/lib/actions"
 import type { CardTask } from "@/lib/decks"
+import { statusBadge, statusLabel } from "@/lib/deck-labels"
 
 export type TaskOption = { id: string } & Pick<
   CardTask,

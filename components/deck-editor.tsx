@@ -11,22 +11,8 @@ import {
   updateDeckAction,
   updateDeckCardAction,
 } from "@/lib/actions"
-import type { CardLabel, CardTask, Deck, DeckCard } from "@/lib/decks"
-
-export const statusBadge: Record<CardTask["status"], string> = {
-  completed: "badge-success",
-  "in-progress": "badge-warning",
-  "not-started": "badge-ghost",
-}
-export const statusLabel: Record<CardTask["status"], string> = {
-  completed: "Finished",
-  "in-progress": "In progress",
-  "not-started": "Not started",
-}
-const labelNames: Record<CardLabel, string> = {
-  blocked: "Blocked",
-  "shout-out": "Shout-out",
-}
+import type { Deck, DeckCard } from "@/lib/decks"
+import { labelNames, statusBadge, statusLabel } from "@/lib/deck-labels"
 
 export function DeckEditor({ deck }: { deck: Deck }) {
   const locked = deck.presentedAt !== undefined

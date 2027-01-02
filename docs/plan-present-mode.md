@@ -1,7 +1,7 @@
 # Plan: Present mode for the weekly scrum
 
-Status: chunks 1–9 done. **Next up: chunk 10, the presenter.** The setup page at
-`/present/setup` is complete apart from deck options (chunk 11).
+Status: chunks 1–10 done. **Next up: chunk 11, the showy bits.** A deck can be
+set up at `/present/setup` and presented at `/present`.
 
 Work happens on `feat/new-stuff`.
 
@@ -133,13 +133,16 @@ Done:
    removing cards. Linked from the dashboard for editors (`349fa6a`).
 9. **Setup extras:** search for tasks to add, free-text cards, drag to reorder.
    Adding a removed task brings its card back with its comment.
+10. **Presenter:** full-screen stack, title and closing cards, keyboard controls.
+    Started with the Present button on the setup page.
 
 To do:
 
-10. **Presenter:** full-screen stack, title and closing cards, keyboard controls.
 11. **Showy bits:** finish effects, themes, animation styles, grouping, reduced
     motion.
-12. **History:** lock presented decks and browse past ones.
+12. **History:** lock presented decks and browse past ones. Nothing sets
+    `presented_at` yet. Save `getDeckSummary` to the deck's `snapshot` when it's
+    presented, and use that instead of live numbers afterwards.
 
 ## Key facts / gotchas
 

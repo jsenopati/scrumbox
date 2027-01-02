@@ -1,5 +1,5 @@
 import { getProjectData, type Task } from "./data"
-import { suggestTasks, WEEK_MS } from "./metrics"
+import { suggestTasks, summarizeWeek, WEEK_MS } from "./metrics"
 import { supabase } from "./supabase"
 
 export const DECK_GROUPINGS = ["none", "person", "status"] as const
@@ -39,6 +39,13 @@ export interface Deck {
   groupBy: DeckGrouping
   presentedAt?: string
   cards: DeckCard[]
+}
+
+/** The numbers on the title card and the tasks on the closing one. */
+export interface DeckSummary {
+  finished: number
+  inProgress: number
+  upNext: { id: string; title: string; assignees: string[] }[]
 }
 
 interface CardRow {
@@ -143,6 +150,23 @@ async function getSuggestionsStart(): Promise<number> {
 
   if (error) throw new Error(error.message)
   return data ? Date.parse(data.presented_at as string) : Date.now() - WEEK_MS
+}
+
+export async function getDeckSummary(): Promise<DeckSummary> {
+  const [data, since] = await Promise.all([
+    getProjectData(),
+    getSuggestionsStart(),
+  ])
+  const { finished, inProgress, upNext } = summarizeWeek(data, since)
+  return {
+    finished: finished.length,
+    inProgress: inProgress.length,
+    upNext: upNext.map(({ task: { id, title, assignees } }) => ({
+      id,
+      title,
+      assignees,
+    })),
+  }
 }
 
 // --- writes -----------------------------------------------------------------

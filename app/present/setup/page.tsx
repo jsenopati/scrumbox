@@ -10,6 +10,7 @@ import { CurrentWeekRedirect } from "@/components/current-week-redirect"
 import { DeckAddCards, type TaskOption } from "@/components/deck-add-cards"
 import { DeckEditor } from "@/components/deck-editor"
 import { LogoutButton } from "@/components/logout-button"
+import { PresentButton } from "@/components/present-button"
 import { SubmitButton } from "@/components/submit-button"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { prepareDeckAction } from "@/lib/actions"
@@ -46,7 +47,7 @@ export default async function DeckSetupPage({
 
   const { week } = await searchParams
   if (typeof week !== "string" || !isMonday(week)) {
-    return <CurrentWeekRedirect />
+    return <CurrentWeekRedirect path="/present/setup" />
   }
 
   const deck = await getDeck(week)
@@ -67,6 +68,7 @@ export default async function DeckSetupPage({
           <h1 className="text-xl font-bold whitespace-nowrap">Scrum setup</h1>
         </div>
         <div className="navbar-end gap-2">
+          {deck && <PresentButton week={week} />}
           <ThemeToggle />
           <LogoutButton />
         </div>
