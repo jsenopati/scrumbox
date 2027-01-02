@@ -22,11 +22,12 @@ export function DashboardHeader({
         </div>
       </div>
       <div className="navbar-end gap-2">
-        {canEdit && (
-          <Link href="/present/setup" className="btn btn-sm">
-            Scrum setup
-          </Link>
-        )}
+        <Link
+          href={canEdit ? "/present/setup" : "/present/history"}
+          className="btn btn-sm"
+        >
+          {canEdit ? "Scrum setup" : "Past scrums"}
+        </Link>
         <ThemeToggle />
         <LogoutButton />
       </div>

@@ -55,7 +55,17 @@ export interface Deck {
   theme?: DeckTheme
   animation: DeckAnimation
   presentedAt?: string
+  /** Saved when the deck was presented. Drafts use getDeckSummary instead. */
+  summary?: DeckSummary
   cards: DeckCard[]
+}
+
+export interface DeckListItem {
+  id: string
+  weekOf: string
+  title: string
+  presented: boolean
+  cardCount: number
 }
 
 /** The numbers on the title card and the tasks on the closing one. */
@@ -92,17 +102,20 @@ interface DeckRow {
   theme: string | null
   animation: string | null
   presented_at: string | null
+  snapshot: DeckSummary | null
   deck_cards: CardRow[]
 }
 
-function mapCardRow(row: CardRow): DeckCard {
+function mapCardRow(row: CardRow, presented: boolean): DeckCard {
   const live = row.tasks
+  // A draft can hold snapshots if marking it as presented failed partway.
+  const snapshot = presented ? row.snapshot : null
   return {
     id: row.id,
     kind: row.kind,
     taskId: row.task_id ?? undefined,
     task:
-      row.snapshot ??
+      snapshot ??
       (live
         ? {
             title: live.title,
@@ -127,7 +140,7 @@ export async function getDeck(weekOf: string): Promise<Deck | null> {
   const { data, error } = await supabase
     .from("decks")
     .select(
-      `id, week_of, title, group_by, theme, animation, presented_at,
+      `id, week_of, title, group_by, theme, animation, presented_at, snapshot,
       deck_cards (
         id, kind, task_id, headline, comment, label, sort_order, snapshot,
         tasks ( title, description, assignees, status, story_points,
@@ -152,11 +165,30 @@ export async function getDeck(weekOf: string): Promise<Deck | null> {
     theme: DECK_THEMES.find((t) => t === row.theme),
     animation: DECK_ANIMATIONS.find((a) => a === row.animation) ?? "fly",
     presentedAt: row.presented_at ?? undefined,
+    summary: row.presented_at ? (row.snapshot ?? undefined) : undefined,
     cards: row.deck_cards
-      .map(mapCardRow)
+      .map((card) => mapCardRow(card, row.presented_at !== null))
       // The task was deleted before the deck was presented.
       .filter((card) => card.kind === "note" || card.task),
   }
+}
+
+/** Every deck, newest week first. */
+export async function listDecks(): Promise<DeckListItem[]> {
+  const { data, error } = await supabase
+    .from("decks")
+    .select("id, week_of, title, presented_at, deck_cards ( count )")
+    .eq("deck_cards.hidden", false)
+    .order("week_of", { ascending: false })
+
+  if (error) throw new Error(error.message)
+  return data.map((row) => ({
+    id: row.id as string,
+    weekOf: row.week_of as string,
+    title: row.title as string,
+    presented: row.presented_at !== null,
+    cardCount: row.deck_cards[0]?.count ?? 0,
+  }))
 }
 
 /** When the last deck was presented, or a week ago if none has been. */
@@ -372,4 +404,47 @@ export async function setDeckCardOrder(
   for (const { error } of results) {
     if (error) throw new Error(error.message)
   }
+}
+
+/**
+ * Locks the deck and saves copies of its tasks and numbers, so it keeps showing
+ * what was actually presented.
+ */
+export async function markDeckPresented(deckId: string): Promise<void> {
+  await requireDraft(deckId)
+
+  const { data: row, error: weekError } = await supabase
+    .from("decks")
+    .select("week_of")
+    .eq("id", deckId)
+    .single()
+  if (weekError) throw new Error(weekError.message)
+
+  const [deck, summary] = await Promise.all([
+    getDeck(row.week_of as string),
+    getDeckSummary(),
+  ])
+  if (!deck) throw new Error("Deck not found")
+
+  const results = await Promise.all(
+    deck.cards
+      .filter((card) => card.task)
+      .map((card) =>
+        supabase
+          .from("deck_cards")
+          .update({ snapshot: card.task })
+          .eq("id", card.id),
+      ),
+  )
+  for (const { error } of results) {
+    if (error) throw new Error(error.message)
+  }
+
+  // Last, so a failure above leaves a draft that can be marked again.
+  const { error } = await supabase
+    .from("decks")
+    .update({ snapshot: summary, presented_at: new Date().toISOString() })
+    .eq("id", deckId)
+    .is("presented_at", null)
+  if (error) throw new Error(error.message)
 }

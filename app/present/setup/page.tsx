@@ -10,6 +10,7 @@ import { CurrentWeekRedirect } from "@/components/current-week-redirect"
 import { DeckAddCards, type TaskOption } from "@/components/deck-add-cards"
 import { DeckEditor } from "@/components/deck-editor"
 import { LogoutButton } from "@/components/logout-button"
+import { MarkPresentedButton } from "@/components/mark-presented-button"
 import { PresentButton } from "@/components/present-button"
 import { SubmitButton } from "@/components/submit-button"
 import { ThemeToggle } from "@/components/theme-toggle"
@@ -104,13 +105,16 @@ export default async function DeckSetupPage({
                 deckId={deck.id}
                 tasks={taskOptions}
               />
-              <form action={prepareDeckAction} className="mt-6 text-center">
-                <input type="hidden" name="weekOf" value={week} />
-                <SubmitButton className="btn btn-ghost btn-sm">
-                  <IoRefresh />
-                  Check for new suggestions
-                </SubmitButton>
-              </form>
+              <div className="mt-6 flex flex-wrap justify-center gap-3">
+                <form action={prepareDeckAction}>
+                  <input type="hidden" name="weekOf" value={week} />
+                  <SubmitButton className="btn btn-ghost btn-sm">
+                    <IoRefresh />
+                    Check for new suggestions
+                  </SubmitButton>
+                </form>
+                <MarkPresentedButton deckId={deck.id} />
+              </div>
             </>
           )}
         </>
@@ -129,6 +133,12 @@ export default async function DeckSetupPage({
           </form>
         </div>
       )}
+
+      <p className="mt-8 text-center text-sm">
+        <Link href="/present/history" className="link link-hover">
+          Past scrums
+        </Link>
+      </p>
     </div>
   )
 }

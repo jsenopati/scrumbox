@@ -1,7 +1,8 @@
 # Plan: Present mode for the weekly scrum
 
-Status: chunks 1–11 done. **Next up: chunk 12, history.** A deck can be set up at
-`/present/setup` and presented at `/present`.
+Status: **all 12 chunks done.** Decks are set up at `/present/setup`, presented at
+`/present` and listed at `/present/history`. See "Not yet checked" and "Later
+ideas" for what's left.
 
 Work happens on `feat/new-stuff`.
 
@@ -9,7 +10,7 @@ Work happens on `feat/new-stuff`.
 
 Start a session in the repo and say:
 
-> Read docs/plan-present-mode.md and pick up at the next chunk.
+> Read docs/plan-present-mode.md, then let's pick one of the later ideas.
 
 Update the status line and the chunk list here as part of each chunk.
 
@@ -137,12 +138,8 @@ Done:
     Started with the Present button on the setup page (`68a4424`).
 11. **Showy bits:** check mark and confetti for finished cards, deck themes, four
     animation styles, grouping, reduced motion.
-
-To do:
-
-12. **History:** lock presented decks and browse past ones. Nothing sets
-    `presented_at` yet. Save `getDeckSummary` to the deck's `snapshot` when it's
-    presented, and use that instead of live numbers afterwards.
+12. **History:** "Mark as presented" on the setup page locks a deck. Past decks
+    are listed at `/present/history`; viewers only see presented ones.
 
 ## Key facts / gotchas
 
@@ -160,7 +157,8 @@ To do:
   those dates are estimates taken from `updated_at`.
 - **Decks** live in `lib/decks.ts`. `prepareDeck` creates a week's deck and adds
   suggestions from `suggestTasks` in `lib/metrics.ts`; running it again only adds
-  what's new. Presented decks reject edits. `week_of` must be a Monday. The
+  what's new. `markDeckPresented` saves copies of the tasks and numbers and locks
+  the deck. Nothing in the app unlocks it: clear `presented_at` in the database. `week_of` must be a Monday. The
   browser picks the current week (`lib/week.ts`), since the server's date can
   differ.
 - **Deck themes and animations** are listed in `lib/decks.ts`, with their names in
@@ -185,6 +183,7 @@ To do:
 ## Later ideas
 
 - View the board by person.
+- Hide draft decks from viewers. They aren't listed, but the link works.
 - A "blocked" status with a reason, and highlighting for overdue tasks.
 - Leave backlog lists out of the headline percentage.
 - An unarchive button (the action already exists).

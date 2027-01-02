@@ -30,6 +30,7 @@ import {
   DECK_THEMES,
   addNoteCard,
   addTaskCard,
+  markDeckPresented,
   prepareDeck,
   removeDeckCard,
   setDeckCardOrder,
@@ -347,6 +348,7 @@ export async function reorderTasksAction(
 function revalidateDeck() {
   revalidatePath("/present")
   revalidatePath("/present/setup")
+  revalidatePath("/present/history")
 }
 
 /** Creates the week's deck, or adds new suggestions to an existing one. */
@@ -433,5 +435,12 @@ export async function reorderDeckCardsAction(
   if (!deckId) throw new Error("Deck id is required")
   if (!Array.isArray(orderedIds) || orderedIds.length === 0) return
   await setDeckCardOrder(deckId, orderedIds)
+  revalidateDeck()
+}
+
+export async function markDeckPresentedAction(deckId: string) {
+  await requireRole("editor")
+  if (!deckId) throw new Error("Deck id is required")
+  await markDeckPresented(deckId)
   revalidateDeck()
 }
