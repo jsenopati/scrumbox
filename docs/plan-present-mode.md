@@ -1,7 +1,8 @@
 # Plan: Present mode for the weekly scrum
 
-Status: prep (chunks 1–5) done and committed. **Next up: chunk 6, the database
-migration.** No present mode code exists yet.
+Status: prep (chunks 1–5) done. Chunk 6, the database migration, is written but
+**not applied to the live database yet. Ask before applying it, then start
+chunk 7.** No present mode code exists yet.
 
 Work happens on `feat/new-stuff`.
 
@@ -9,7 +10,7 @@ Work happens on `feat/new-stuff`.
 
 Start a session in the repo and say:
 
-> Read docs/plan-present-mode.md and start chunk 6.
+> Read docs/plan-present-mode.md and pick up at the next chunk.
 
 Update the status line and the chunk list here as part of each chunk.
 
@@ -128,8 +129,8 @@ Done:
 
 To do:
 
-6. **Database:** migration `0010` with tables for decks and cards. Add the file
-   only, then ask before applying it.
+6. **Database:** migration `0010` with tables for decks and cards. File written;
+   still to be applied.
 7. **Data and actions:** create, load and save decks, plus suggested cards.
 8. **Setup page:** suggested cards with headlines, comments and labels, and
    removing cards.
