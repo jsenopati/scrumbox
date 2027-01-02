@@ -31,6 +31,7 @@ import {
   updateDeck,
   updateDeckCard,
 } from "@/lib/decks"
+import { isMonday } from "@/lib/week"
 
 function str(formData: FormData, key: string): string {
   const value = formData.get(key)
@@ -343,24 +344,15 @@ function revalidateDeck() {
   revalidatePath("/present/setup")
 }
 
-/** Accepts only a Monday written as YYYY-MM-DD. */
-function parseWeekOf(formData: FormData): string {
-  const value = str(formData, "weekOf")
-  const date = new Date(`${value}T00:00:00Z`)
-  if (
-    Number.isNaN(date.getTime()) ||
-    date.toISOString().slice(0, 10) !== value ||
-    date.getUTCDay() !== 1
-  ) {
-    throw new Error("Week must be the date of a Monday")
-  }
-  return value
-}
-
 /** Creates the week's deck, or adds new suggestions to an existing one. */
 export async function prepareDeckAction(formData: FormData) {
   await requireRole("editor")
-  await prepareDeck(parseWeekOf(formData))
+
+  const weekOf = str(formData, "weekOf")
+  if (!isMonday(weekOf)) throw new Error("Week must be the date of a Monday")
+
+  await prepareDeck(weekOf)
+
   revalidateDeck()
 }
 

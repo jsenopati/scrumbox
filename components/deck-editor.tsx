@@ -1,0 +1,268 @@
+"use client"
+
+import { useState, useTransition } from "react"
+import { unstable_rethrow } from "next/navigation"
+import { IoClose } from "react-icons/io5"
+import {
+  removeDeckCardAction,
+  updateDeckAction,
+  updateDeckCardAction,
+} from "@/lib/actions"
+import type { CardLabel, CardTask, Deck, DeckCard } from "@/lib/decks"
+
+const statusBadge: Record<CardTask["status"], string> = {
+  completed: "badge-success",
+  "in-progress": "badge-warning",
+  "not-started": "badge-ghost",
+}
+const statusLabel: Record<CardTask["status"], string> = {
+  completed: "Finished",
+  "in-progress": "In progress",
+  "not-started": "Not started",
+}
+const labelNames: Record<CardLabel, string> = {
+  blocked: "Blocked",
+  "shout-out": "Shout-out",
+}
+
+export function DeckEditor({ deck }: { deck: Deck }) {
+  const locked = deck.presentedAt !== undefined
+
+  return (
+    <div className="space-y-4">
+      {locked && (
+        <div role="alert" className="alert alert-info alert-soft">
+          <span>This deck has been presented, so it can’t be changed.</span>
+        </div>
+      )}
+      <DeckTitle deck={deck} locked={locked} />
+      {deck.cards.length === 0 && (
+        <div className="card bg-base-100 shadow">
+          <p className="card-body text-center text-base-content/60">
+            No cards in this deck.
+          </p>
+        </div>
+      )}
+      <ul className="space-y-4">
+        {deck.cards.map((card) => (
+          <li key={card.id}>
+            <CardEditor deckId={deck.id} card={card} locked={locked} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/** Saves a set of fields through a form action, tracking what was last saved. */
+function useAutosave<T extends Record<string, string>>(
+  initial: T,
+  action: (formData: FormData) => Promise<void>,
+  ids: Record<string, string>,
+) {
+  const [values, setValues] = useState(initial)
+  const [saved, setSaved] = useState(initial)
+  const [status, setStatus] = useState<"idle" | "saved" | "error">("idle")
+  const [isPending, startTransition] = useTransition()
+
+  function save(next: T = values) {
+    if (Object.keys(next).every((key) => next[key] === saved[key])) return
+    const formData = new FormData()
+    for (const [key, value] of Object.entries({ ...ids, ...next })) {
+      formData.set(key, value)
+    }
+    startTransition(async () => {
+      try {
+        await action(formData)
+        setSaved(next)
+        setStatus("saved")
+      } catch (error) {
+        unstable_rethrow(error)
+        setStatus("error")
+      }
+    })
+  }
+
+  return { values, setValues, save, status, isPending }
+}
+
+function SaveStatus({
+  status,
+  isPending,
+  onRetry,
+}: {
+  status: "idle" | "saved" | "error"
+  isPending: boolean
+  onRetry: () => void
+}) {
+  return (
+    <span className="text-xs" aria-live="polite">
+      {isPending ? (
+        <span className="text-base-content/60">Saving…</span>
+      ) : status === "error" ? (
+        <span className="text-error">
+          Couldn’t save.{" "}
+          <button type="button" className="link" onClick={onRetry}>
+            Try again
+          </button>
+        </span>
+      ) : status === "saved" ? (
+        <span className="text-base-content/60">Saved</span>
+      ) : null}
+    </span>
+  )
+}
+
+function DeckTitle({ deck, locked }: { deck: Deck; locked: boolean }) {
+  const { values, setValues, save, status, isPending } = useAutosave(
+    { title: deck.title },
+    updateDeckAction,
+    { deckId: deck.id, groupBy: deck.groupBy },
+  )
+
+  return (
+    <div>
+      <input
+        value={values.title}
+        onChange={(e) => setValues({ title: e.target.value })}
+        onBlur={() => save()}
+        disabled={locked}
+        placeholder="Weekly scrum"
+        aria-label="Deck title"
+        className="input input-lg w-full font-bold"
+      />
+      <SaveStatus
+        status={status}
+        isPending={isPending}
+        onRetry={() => save()}
+      />
+    </div>
+  )
+}
+
+function CardEditor({
+  deckId,
+  card,
+  locked,
+}: {
+  deckId: string
+  card: DeckCard
+  locked: boolean
+}) {
+  const { values, setValues, save, status, isPending } = useAutosave(
+    {
+      headline: card.headline,
+      comment: card.comment,
+      label: card.label ?? "",
+    },
+    updateDeckCardAction,
+    { deckId, cardId: card.id },
+  )
+  const [isRemoving, startRemoving] = useTransition()
+  const [removeFailed, setRemoveFailed] = useState(false)
+  const task = card.task
+  const name = card.headline || task?.title || "card"
+
+  function remove() {
+    const formData = new FormData()
+    formData.set("deckId", deckId)
+    formData.set("cardId", card.id)
+    setRemoveFailed(false)
+    startRemoving(async () => {
+      try {
+        await removeDeckCardAction(formData)
+      } catch (error) {
+        unstable_rethrow(error)
+        setRemoveFailed(true)
+      }
+    })
+  }
+
+  return (
+    <div
+      className={`card bg-base-100 shadow ${isRemoving ? "opacity-50" : ""}`}
+    >
+      <div className="card-body p-4 gap-3">
+        {task && (
+          <div className="flex items-start gap-3">
+            <div className="flex-1 min-w-0">
+              <h3 className="font-semibold">{task.title}</h3>
+              <p className="text-xs text-base-content/60">
+                {[task.listName, task.assignees.join(", ")]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            </div>
+            <span
+              className={`badge badge-sm whitespace-nowrap ${statusBadge[task.status]}`}
+            >
+              {statusLabel[task.status]}
+            </span>
+            {!locked && (
+              <button
+                type="button"
+                onClick={remove}
+                disabled={isRemoving}
+                className="btn btn-ghost btn-xs btn-circle"
+                aria-label={`Remove ${name}`}
+                title="Remove from deck"
+              >
+                <IoClose className="size-4" />
+              </button>
+            )}
+          </div>
+        )}
+
+        <div className="flex flex-col sm:flex-row gap-3">
+          <input
+            value={values.headline}
+            onChange={(e) => setValues({ ...values, headline: e.target.value })}
+            onBlur={() => save()}
+            disabled={locked}
+            placeholder="Headline (uses the task title if empty)"
+            aria-label={`Headline for ${name}`}
+            className="input input-sm w-full sm:flex-1"
+          />
+          <select
+            value={values.label}
+            onChange={(e) => {
+              const next = { ...values, label: e.target.value }
+              setValues(next)
+              save(next)
+            }}
+            disabled={locked}
+            aria-label={`Label for ${name}`}
+            className="select select-sm w-full sm:w-36"
+          >
+            <option value="">No label</option>
+            {Object.entries(labelNames).map(([value, text]) => (
+              <option key={value} value={value}>
+                {text}
+              </option>
+            ))}
+          </select>
+        </div>
+        <textarea
+          value={values.comment}
+          onChange={(e) => setValues({ ...values, comment: e.target.value })}
+          onBlur={() => save()}
+          disabled={locked}
+          placeholder="Comment"
+          aria-label={`Comment for ${name}`}
+          rows={2}
+          className="textarea textarea-sm w-full"
+        />
+        <SaveStatus
+          status={status}
+          isPending={isPending}
+          onRetry={() => save()}
+        />
+        {removeFailed && (
+          <span className="text-xs text-error" role="alert">
+            Couldn’t remove this card. Try again.
+          </span>
+        )}
+      </div>
+    </div>
+  )
+}

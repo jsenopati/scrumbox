@@ -1,7 +1,7 @@
 # Plan: Present mode for the weekly scrum
 
-Status: chunks 1–7 done. **Next up: chunk 8, the setup page.** Decks can be
-created, loaded and saved, but nothing in the app uses them yet.
+Status: chunks 1–8 done. **Next up: chunk 9, setup extras.** Editors can prepare
+a week's deck at `/present/setup`; there's no presenter yet.
 
 Work happens on `feat/new-stuff`.
 
@@ -127,13 +127,15 @@ Done:
 5. daisyUI and Supabase skills (`88a70df`)
 6. **Database:** migration `0010` with tables for decks and cards (`4e04cea`).
    Applied to the live database.
-7. **Data and actions:** create, load and save decks, plus suggested cards.
+7. **Data and actions:** create, load and save decks, plus suggested cards
+   (`5d40fef`).
+8. **Setup page:** suggested cards with headlines, comments and labels, and
+   removing cards. Linked from the dashboard for editors.
 
 To do:
 
-8. **Setup page:** suggested cards with headlines, comments and labels, and
-   removing cards.
 9. **Setup extras:** search for tasks to add, free-text cards, drag to reorder.
+   Adding a removed task should unhide its card, which still has its comment.
 10. **Presenter:** full-screen stack, title and closing cards, keyboard controls.
 11. **Showy bits:** finish effects, themes, animation styles, grouping, reduced
     motion.
@@ -145,8 +147,8 @@ To do:
   `node_modules/next/dist/docs/` before writing code (see `AGENTS.md`).
 - **Roles** are `viewer` and `editor`, in `lib/session.ts`. Every write action
   in `lib/actions.ts` calls `requireRole("editor")`; new ones must too.
-  `proxy.ts` only covers `/dashboard`, so add `/present` to its matcher and call
-  `requireRole` in the new pages.
+  `proxy.ts` only checks that a session exists, for `/dashboard` and `/present`,
+  so call `requireRole` in new pages too.
 - **Database access** is server-only, through the secret key in
   `lib/supabase.ts`. RLS is on for the four existing tables in the live project,
   but the migration files don't turn it on. Enable it in `0010` for new tables.
@@ -155,8 +157,9 @@ To do:
   those dates are estimates taken from `updated_at`.
 - **Decks** live in `lib/decks.ts`. `prepareDeck` creates a week's deck and adds
   suggestions from `suggestTasks` in `lib/metrics.ts`; running it again only adds
-  what's new. Presented decks reject edits. `week_of` must be a Monday, and the
-  setup page has to pick it in the user's time zone, not the server's.
+  what's new. Presented decks reject edits. `week_of` must be a Monday. The
+  browser picks the current week (`lib/week.ts`), since the server's date can
+  differ.
 - **Theme and animation** have columns on `decks`, but the code doesn't read or
   save them yet. Add that in chunk 11, along with the allowed names.
 - **Themes:** `data-theme` is set on `<html>` from the `theme` cookie. Only
