@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { Geist, Geist_Mono } from "next/font/google"
 import { cookies } from "next/headers"
 import { ThemeProvider } from "@/context/theme"
+import { parseTheme } from "@/lib/theme"
 import "./globals.css"
 
 const geistSans = Geist({
@@ -25,14 +26,14 @@ export default async function RootLayout({
   children: React.ReactNode
 }>) {
   const cookieStore = await cookies()
-  const savedTheme = cookieStore.get("theme")?.value ?? "nord"
+  const theme = parseTheme(cookieStore.get("theme")?.value)
 
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-theme={theme} suppressHydrationWarning>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased min-h-screen bg-base-200 text-base-content`}
       >
-        <ThemeProvider initialTheme={savedTheme}>{children}</ThemeProvider>
+        <ThemeProvider initialTheme={theme}>{children}</ThemeProvider>
       </body>
     </html>
   )

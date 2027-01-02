@@ -1,4 +1,9 @@
-import { getProjectData, getTeamMembers, calculateStoryPoints } from "@/lib/data"
+import {
+  getProjectData,
+  getTeamMembers,
+  calculateStoryPoints,
+} from "@/lib/data"
+import { summarizeWeek } from "@/lib/metrics"
 import { DashboardHeader } from "@/components/dashboard-header"
 import { DashboardView } from "@/components/dashboard-view"
 import { requireRole } from "@/lib/session"
@@ -43,9 +48,13 @@ export default async function DashboardPage() {
   return (
     <div className="min-h-screen bg-base-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <DashboardHeader lastUpdated={data.lastUpdated} />
+        <DashboardHeader
+          lastUpdated={data.lastUpdated}
+          canEdit={role === "editor"}
+        />
         <DashboardView
           data={data}
+          week={summarizeWeek(data)}
           role={role}
           teamNames={teamNames}
           teamMembers={teamMembers}

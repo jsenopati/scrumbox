@@ -23,6 +23,21 @@ import {
   type Task,
   type TaskList,
 } from "@/lib/data"
+import {
+  CARD_LABELS,
+  DECK_ANIMATIONS,
+  DECK_GROUPINGS,
+  DECK_THEMES,
+  addNoteCard,
+  addTaskCard,
+  markDeckPresented,
+  prepareDeck,
+  removeDeckCard,
+  setDeckCardOrder,
+  updateDeck,
+  updateDeckCard,
+} from "@/lib/decks"
+import { isMonday } from "@/lib/week"
 
 function str(formData: FormData, key: string): string {
   const value = formData.get(key)
@@ -326,4 +341,106 @@ export async function reorderTasksAction(
   if (!Array.isArray(steps) || steps.length === 0) return
   await setTaskOrder(taskListId, steps)
   revalidatePath("/dashboard")
+}
+
+// --- deck actions -----------------------------------------------------------
+
+function revalidateDeck() {
+  revalidatePath("/present")
+  revalidatePath("/present/setup")
+  revalidatePath("/present/history")
+}
+
+/** Creates the week's deck, or adds new suggestions to an existing one. */
+export async function prepareDeckAction(formData: FormData) {
+  await requireRole("editor")
+
+  const weekOf = str(formData, "weekOf")
+  if (!isMonday(weekOf)) throw new Error("Week must be the date of a Monday")
+
+  await prepareDeck(weekOf)
+
+  revalidateDeck()
+}
+
+export async function updateDeckAction(formData: FormData) {
+  await requireRole("editor")
+
+  const deckId = str(formData, "deckId")
+  if (!deckId) throw new Error("Deck id is required")
+
+  const groupBy = str(formData, "groupBy")
+  const theme = str(formData, "theme")
+  const animation = str(formData, "animation")
+  await updateDeck(deckId, {
+    title: str(formData, "title"),
+    groupBy: DECK_GROUPINGS.find((g) => g === groupBy) ?? "none",
+    theme: DECK_THEMES.find((t) => t === theme),
+    animation: DECK_ANIMATIONS.find((a) => a === animation) ?? "fly",
+  })
+
+  revalidateDeck()
+}
+
+export async function updateDeckCardAction(formData: FormData) {
+  await requireRole("editor")
+
+  const deckId = str(formData, "deckId")
+  const cardId = str(formData, "cardId")
+  if (!deckId || !cardId) throw new Error("Deck id and card id are required")
+
+  const label = str(formData, "label")
+  await updateDeckCard(deckId, cardId, {
+    headline: str(formData, "headline"),
+    comment: str(formData, "comment"),
+    label: CARD_LABELS.find((l) => l === label),
+  })
+
+  revalidateDeck()
+}
+
+export async function removeDeckCardAction(formData: FormData) {
+  await requireRole("editor")
+
+  const deckId = str(formData, "deckId")
+  const cardId = str(formData, "cardId")
+  if (!deckId || !cardId) throw new Error("Deck id and card id are required")
+
+  await removeDeckCard(deckId, cardId)
+
+  revalidateDeck()
+}
+
+export async function addTaskCardAction(deckId: string, taskId: string) {
+  await requireRole("editor")
+  if (!deckId || !taskId) throw new Error("Deck id and task id are required")
+  await addTaskCard(deckId, taskId)
+  revalidateDeck()
+}
+
+export async function addNoteCardAction(deckId: string, headline: string) {
+  await requireRole("editor")
+  if (!deckId) throw new Error("Deck id is required")
+  const trimmed = headline.trim()
+  if (!trimmed) throw new Error("Card text is required")
+  await addNoteCard(deckId, trimmed)
+  revalidateDeck()
+}
+
+export async function reorderDeckCardsAction(
+  deckId: string,
+  orderedIds: string[],
+) {
+  await requireRole("editor")
+  if (!deckId) throw new Error("Deck id is required")
+  if (!Array.isArray(orderedIds) || orderedIds.length === 0) return
+  await setDeckCardOrder(deckId, orderedIds)
+  revalidateDeck()
+}
+
+export async function markDeckPresentedAction(deckId: string) {
+  await requireRole("editor")
+  if (!deckId) throw new Error("Deck id is required")
+  await markDeckPresented(deckId)
+  revalidateDeck()
 }

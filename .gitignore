@@ -43,5 +43,6 @@ next-env.d.ts
 # local planning notes (not for the public repo)
 PLAN.md
 
-# AI agent skills (regenerable via `npx skills add`)
+# AI agent skills (restore with `npx skills install -a claude-code`)
 .agents/
+.claude/skills/

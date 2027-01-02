@@ -1,9 +1,7 @@
 "use client"
 
 import { createContext, useContext, useState } from "react"
-
-const LIGHT = "cupcake"
-const DARK = "dracula"
+import { DARK, LIGHT, type Theme } from "@/lib/theme"
 
 interface ThemeContextType {
   isDark: boolean
@@ -20,23 +18,22 @@ export function ThemeProvider({
   initialTheme = LIGHT,
 }: {
   children: React.ReactNode
-  initialTheme?: string
+  initialTheme?: Theme
 }) {
   const [isDark, setIsDark] = useState(initialTheme === DARK)
 
   function toggleTheme() {
     const next = !isDark
     const themeName = next ? DARK : LIGHT
-    localStorage.setItem("theme", themeName)
+    // The server sets data-theme on <html> from the cookie; keep both in step.
+    document.documentElement.setAttribute("data-theme", themeName)
     document.cookie = `theme=${themeName};path=/;max-age=31536000;SameSite=Lax`
     setIsDark(next)
   }
 
   return (
     <ThemeContext.Provider value={{ isDark, toggleTheme }}>
-      <div data-theme={isDark ? DARK : LIGHT} className="contents">
-        {children}
-      </div>
+      {children}
     </ThemeContext.Provider>
   )
 }
